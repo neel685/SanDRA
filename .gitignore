@@ -194,3 +194,6 @@ data/calibration/*
 *.gguf
 *.bin
 *.pt
+
+# local poetry settings
+poetry.toml
