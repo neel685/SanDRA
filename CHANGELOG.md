@@ -21,3 +21,8 @@ All notable changes to this fork are documented here. The format follows
   per-call timeout of the offline LLM path.
 - Golden-output regression test of the original pipeline
   (`test/india/test_regression_original.py`, `tools/golden_output.py`).
+- `tools/run_commonroad.py`: one SanDRA decision on a single CommonRoad
+  scenario with the model and prediction mode given on the command line.
+- `tools/run_highenv_batch.py`: resumable runner for a subset of the
+  highway-env grid of `highwayenv_run.py`, writing results in the layout the
+  `experiments/` scripts expect.
