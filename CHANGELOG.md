@@ -26,7 +26,8 @@ All notable changes to this fork are documented here. The format follows
 - `tools/run_highenv_batch.py`: resumable runner for a subset of the
   highway-env grid of `highwayenv_run.py`, writing results in the layout the
   `experiments/` scripts expect.
-- `tools/analyze_highenv.py`: closed-loop metrics per configuration (success,
-  collision-free steps, distance, fail-safe share, top-1 verified share,
-  R_G1–R_G3 compliance) following the `experiments/` scripts, for any
+- `tools/analyze_highenv.py`: closed-loop metrics per configuration in the
+  layout of Table IV (success, collision-free steps, R_G1–R_G3 and
+  all-rule compliant steps per run, distance, fail-safe share), plus top-1
+  verified share and runtime, following the `experiments/` scripts, for any
   result directory and model, using the current crmonitor API.

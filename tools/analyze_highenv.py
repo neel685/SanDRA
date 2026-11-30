@@ -43,7 +43,6 @@ RULES = ["R_G1", "R_G2", "R_G3"]
 RULE_COLUMNS = RULES + ["all"]
 RULE_OPTIONS = {"off": (False, False), "prompt": (True, False), "reach": (False, True), "both": (True, True)}
 FAIL_SAFE_ID = 3  # verified-id written by Decider when no ranked action is safe
-SKIP_FIRST_STEP = True  # as in highwayenv_analysis_xml_rule.py
 
 try:
     from crmonitor.common.world import World
@@ -76,11 +75,15 @@ def rule_compliance(scenario, ego_id, evaluation):
     compliant = {}
     for rule in RULES:
         evaluator = OfflineRuleEvaluator.create_for_rule(rule, world.dt)
+        # trace[t] is the robustness at time step t = 0..T. The initial state
+        # is not the result of any decision, so it is dropped: a full run then
+        # has 30 evaluated steps, the scale of Table IV.
         rob = np.asarray(evaluator.evaluate(world, ego_id), dtype=float)[1:]
-        rob = rob[1:] if SKIP_FIRST_STEP else rob
         if rule == "R_G2" and evaluation is not None:
-            ok = [r > 0 or (r < 0 and verified.get(i, -1) == FAIL_SAFE_ID)
-                  for i, r in enumerate(rob, start=1)]
+            # braking seen at time t+1 comes from decision t; it is exempt when
+            # that decision was the fail-safe (as in the original script)
+            ok = [r > 0 or (r < 0 and verified.get(t, -1) == FAIL_SAFE_ID)
+                  for t, r in enumerate(rob)]
             compliant[rule] = (np.array(ok, dtype=bool), rob)
         else:
             compliant[rule] = (rob >= 0, rob)
@@ -105,6 +108,8 @@ def analyse_run(folder, with_rules):
             "folder": str(folder),
             "finished": final_step in (30, 31),
             "final_step": final_step,
+            # decision steps completed without collision (30 for a full run)
+            "collision_free_steps": min(final_step, 31) - 1,
             "distance": xs[-1] - xs[0],
         }
         if evaluation is not None and len(evaluation):
@@ -173,28 +178,34 @@ def main():
         os.makedirs(os.path.dirname(os.path.abspath(args.csv)), exist_ok=True)
         df.to_csv(args.csv, index=False)
 
-    lines = ["| setting | prediction | rules | runs | success % | collision-free steps | "
-             "distance [m] (finished) | fail-safe % | top-1 verified % | "
-             + " | ".join(f"{r} compliant %" for r in RULE_COLUMNS) + " | runtime/run [s] |",
-             "|" + "---|" * (10 + len(RULE_COLUMNS))]
+    def mean_std(values, digits=1):
+        values = pd.Series(values, dtype=float).dropna()
+        if values.empty:
+            return "–"
+        std = values.std(ddof=0)
+        return f"{values.mean():.{digits}f} ± {std:.{digits}f}"
+
+    # Columns as in Table IV of the paper: step metrics are steps per run
+    # (out of 30), given as mean ± std over runs.
+    header = ["setting", "prediction", "rules", "runs", "success %", "coll.-free steps",
+              *RULES, "success steps", "distance [m]", "fail-safe %",
+              "top-1 verified %", "runtime/run [s]"]
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for (setting, pred, rules), g in df.groupby(["setting", "pred", "rules"], sort=False):
         finished = g[g["finished"]]
-        steps = g.get("decision_steps", pd.Series(dtype=float)).sum()
-        cells = [
-            setting, pred, rules, str(len(g)),
-            f"{100 * g['finished'].mean():.1f}",
-            f"{g['final_step'].mean():.1f}",
-            f"{finished['distance'].mean():.1f}" if len(finished) else "–",
+        steps = g["decision_steps"].sum() if "decision_steps" in g else 0
+        cells = [setting, pred, rules, str(len(g)),
+                 f"{100 * g['finished'].mean():.1f}",
+                 mean_std(g["collision_free_steps"])]
+        for rule in RULE_COLUMNS:  # R_G1..R_G3, then all rules = success steps
+            col = f"{rule}_compliant"
+            cells.append(mean_std(g[col]) if col in g else "–")
+        cells += [
+            mean_std(finished["distance"]) if len(finished) else "–",
             f"{100 * g['fail_safe_steps'].sum() / steps:.1f}" if steps else "–",
             f"{100 * g['top1_verified_steps'].sum() / steps:.1f}" if steps else "–",
+            f"{g['seconds'].mean():.0f}" if g["seconds"].notna().any() else "–",
         ]
-        for rule in RULE_COLUMNS:
-            col = f"{rule}_steps"
-            if col in g and g[col].sum():
-                cells.append(f"{100 * g[f'{rule}_compliant'].sum() / g[col].sum():.1f}")
-            else:
-                cells.append("–")
-        cells.append(f"{g['seconds'].mean():.0f}" if g["seconds"].notna().any() else "–")
         lines.append("| " + " | ".join(cells) + " |")
     table = "\n".join(lines)
     print(table)
