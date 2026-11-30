@@ -1,5 +1,5 @@
 import os
-from typing import List
+from typing import List, Optional
 from dataclasses import dataclass, field
 
 
@@ -33,6 +33,10 @@ class SanDRAConfiguration:
     model_name = "gpt-4o"  # "ft:gpt-4o-2024-08-06:tum::BsuinSqR" #"gpt-4o" # "qwen3:14b"  # systemctl stop ollama
 
     use_ollama: bool = False
+    # Local-LLM options; the defaults reproduce the original request exactly.
+    # ollama_think: None keeps Ollama's default, False disables Qwen3 reasoning.
+    ollama_think: Optional[bool] = None
+    llm_timeout: float = 30.0  # seconds allowed per offline LLM call
     use_sonia: bool = False
     use_rules_in_prompt: bool = False
     use_rules_in_reach: bool = False

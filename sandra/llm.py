@@ -98,10 +98,14 @@ def get_structured_response_offline(
             {"role": "user", "content": user_prompt}
         ]
 
+        chat_kwargs = {}
+        if config.ollama_think is not None:
+            chat_kwargs["think"] = config.ollama_think
         response = chat(
             messages=messages,
             model=config.model_name,
             format=schema,
+            **chat_kwargs,
             # temperature=temperature,
         )
         # Calculate duration in seconds
@@ -160,6 +164,7 @@ def get_structured_response(
                     config,
                     save_dir=save_dir,
                     temperature=temperature,
+                    timeout=config.llm_timeout,
                 )
             else:
                 return get_structured_response_online(
