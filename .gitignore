@@ -181,3 +181,16 @@ output
 /run*
 results*/
 scenarios/ZAM_Sandra-*
+# Lane-less India extension
+# Datasets: licences not confirmed, never commit raw data
+data/*
+!data/README.md
+!data/calibration/
+data/calibration/*
+!data/calibration/class_map.yaml
+# Local assistant settings and model weights
+.claude/settings.local.json
+*.safetensors
+*.gguf
+*.bin
+*.pt
