@@ -1,0 +1,251 @@
+{
+  "modes": {
+    "most_likely": {
+      "h": 15,
+      "prompts": {
+        "schema": {
+          "$defs": {
+            "Action": {
+              "additionalProperties": false,
+              "properties": {
+                "lateral_action": {
+                  "enum": [
+                    "follow_lane",
+                    "right"
+                  ],
+                  "title": "Lateral Action",
+                  "type": "string"
+                },
+                "longitudinal_action": {
+                  "enum": [
+                    "accelerate",
+                    "decelerate",
+                    "keep",
+                    "stop"
+                  ],
+                  "title": "Longitudinal Action",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "lateral_action",
+                "longitudinal_action"
+              ],
+              "title": "Action",
+              "type": "object"
+            },
+            "Thoughts": {
+              "additionalProperties": false,
+              "properties": {
+                "conclusion": {
+                  "title": "Conclusion",
+                  "type": "string"
+                },
+                "observation": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Observation",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "observation",
+                "conclusion"
+              ],
+              "title": "Thoughts",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "best_combination": {
+              "$ref": "#/$defs/Action"
+            },
+            "second_best_combination": {
+              "$ref": "#/$defs/Action"
+            },
+            "third_best_combination": {
+              "$ref": "#/$defs/Action"
+            },
+            "thoughts": {
+              "$ref": "#/$defs/Thoughts"
+            }
+          },
+          "required": [
+            "thoughts",
+            "best_combination",
+            "second_best_combination",
+            "third_best_combination"
+          ],
+          "title": "HighLevelDrivingDecision",
+          "type": "object"
+        },
+        "system": "You are driving a car and need to make a high-level driving decision.\nDon't change the lanes too often. \nFirst, carefully observe the environment.\nThen, reason through your decision step by step and present it in natural language.\nFinally, return the top 3 advisable longitudinal\u2013lateral action pairs, ranked from best to worst.\nFeasible longitudinal actions:\n  - accelerate\n  - decelerate\n  - keep\n  - stop\nFeasible lateral actions:\n  - follow_lane\n  - right\nNo past actions recorded. ",
+        "user": "Here is an overview of your environment:\nYou are currently driving in a highway scenario. There are incoming lanes on the left. There is a left-adjacent lane with the opposite direction. There is a right-adjacent lane with the same direction. \nYour velocity is -7.6 m/s, orientation is -3.025 rad, steering angle is 0.000 rad, and acceleration is 2.1 m/s\u00b2.\nHere is an overview of all relevant obstacles surrounding you:\n    - car 20007: It is driving on the left-adjacent lane in the opposite direction and is 5.0 meters behind you. Its velocity is 11.4 m/s, orientation is 0.077 rad, steering angle is 0.000 rad, and acceleration is 0.9 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20008: It is driving on the left-adjacent lane in the opposite direction and is 22.8 meters in front of you. Its velocity is 9.0 m/s, orientation is 0.342 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20011: It is driving on the left-adjacent lane in the opposite direction and is 54.1 meters in front of you. Its velocity is 6.9 m/s, orientation is 1.566 rad, steering angle is 0.000 rad, and acceleration is 1.2 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20016: It is driving on the left incoming lane and is 4.6 meters right of you. Its velocity is 7.3 m/s, orientation is 1.903 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is 6.4 sec.\n    - car 20017: It is driving on the left incoming lane and is 2.5 meters right of you. Its velocity is 7.3 m/s, orientation is 1.904 rad, steering angle is 0.000 rad, and acceleration is 1.2 m/s\u00b2. The time-to-collision is 6.2 sec.\n    - car 20018: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 5.6 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20020: It is driving on the left incoming lane and is far away from you. Its velocity is 5.7 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20022: It is driving on the left incoming lane and is far away from you. Its velocity is 5.6 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20023: It is driving on the left incoming lane and is far away from you. Its velocity is 3.6 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20027: It is driving on the left incoming lane and is far away from you. Its velocity is 3.3 m/s, orientation is 1.984 rad, steering angle is 0.000 rad, and acceleration is 1.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20029: It is driving on the left incoming lane and is far away from you. Its velocity is 0.0 m/s, orientation is 1.793 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20030: It is driving on the left incoming lane and is far away from you. Its velocity is 1.2 m/s, orientation is 1.728 rad, steering angle is 0.000 rad, and acceleration is 1.2 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20032: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 3.3 m/s, orientation is 1.984 rad, steering angle is 0.000 rad, and acceleration is 1.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20035: It is driving on the left incoming lane and is far away from you. Its velocity is 0.0 m/s, orientation is 1.714 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20037: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 0.0 m/s, orientation is 1.859 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20039: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 0.0 m/s, orientation is 1.728 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20042: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 0.0 m/s, orientation is 1.633 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20066: It is driving on the right-adjacent lane in the same direction and is 43.5 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.707 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20067: It is driving on the right-adjacent lane in the same direction and is 36.5 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.752 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20068: It is driving on the same lane and is 37.5 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.708 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20069: It is driving on the same lane and is 27.7 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.752 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20072: It is driving on the same lane and is 20.5 meters in front of you. Its velocity is 0.5 m/s, orientation is -2.799 rad, steering angle is 0.000 rad, and acceleration is -0.8 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20073: It is driving on the right-adjacent lane in the same direction and is 22.1 meters in front of you. Its velocity is 2.3 m/s, orientation is -2.799 rad, steering angle is 0.000 rad, and acceleration is -1.7 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20074: It is driving on the same lane and is 11.8 meters in front of you. Its velocity is 2.0 m/s, orientation is -2.911 rad, steering angle is 0.000 rad, and acceleration is -1.5 m/s\u00b2. The time-to-collision is 2.2 sec.\n    - car 20076: It is driving on the right-adjacent lane in the same direction and is 8.9 meters in front of you. Its velocity is 8.9 m/s, orientation is -2.910 rad, steering angle is 0.000 rad, and acceleration is 0.7 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20079: It is driving on the right-adjacent lane in the same direction and is 11.1 meters behind you. Its velocity is 9.9 m/s, orientation is 3.063 rad, steering angle is 0.000 rad, and acceleration is 0.7 m/s\u00b2. The time-to-collision is inf sec.\n"
+      },
+      "verification": {
+        "accelerate|follow_lane": {
+          "seconds": 0.0415,
+          "status": "safe"
+        },
+        "accelerate|left": {
+          "seconds": 0.0,
+          "status": "error:AssertionError"
+        },
+        "accelerate|right": {
+          "seconds": 0.0444,
+          "status": "safe"
+        },
+        "decelerate|follow_lane": {
+          "seconds": 0.0422,
+          "status": "safe"
+        },
+        "decelerate|left": {
+          "seconds": 0.0,
+          "status": "error:AssertionError"
+        },
+        "decelerate|right": {
+          "seconds": 0.0448,
+          "status": "safe"
+        },
+        "keep|follow_lane": {
+          "seconds": 0.0402,
+          "status": "safe"
+        },
+        "keep|left": {
+          "seconds": 0.0,
+          "status": "error:AssertionError"
+        },
+        "keep|right": {
+          "seconds": 0.0443,
+          "status": "safe"
+        }
+      }
+    },
+    "set_based": {
+      "h": 8,
+      "prompts": {
+        "schema": {
+          "$defs": {
+            "Action": {
+              "additionalProperties": false,
+              "properties": {
+                "lateral_action": {
+                  "enum": [
+                    "follow_lane",
+                    "right"
+                  ],
+                  "title": "Lateral Action",
+                  "type": "string"
+                },
+                "longitudinal_action": {
+                  "enum": [
+                    "accelerate",
+                    "decelerate",
+                    "keep",
+                    "stop"
+                  ],
+                  "title": "Longitudinal Action",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "lateral_action",
+                "longitudinal_action"
+              ],
+              "title": "Action",
+              "type": "object"
+            },
+            "Thoughts": {
+              "additionalProperties": false,
+              "properties": {
+                "conclusion": {
+                  "title": "Conclusion",
+                  "type": "string"
+                },
+                "observation": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Observation",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "observation",
+                "conclusion"
+              ],
+              "title": "Thoughts",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "best_combination": {
+              "$ref": "#/$defs/Action"
+            },
+            "second_best_combination": {
+              "$ref": "#/$defs/Action"
+            },
+            "third_best_combination": {
+              "$ref": "#/$defs/Action"
+            },
+            "thoughts": {
+              "$ref": "#/$defs/Thoughts"
+            }
+          },
+          "required": [
+            "thoughts",
+            "best_combination",
+            "second_best_combination",
+            "third_best_combination"
+          ],
+          "title": "HighLevelDrivingDecision",
+          "type": "object"
+        },
+        "system": "You are driving a car and need to make a high-level driving decision.\nDon't change the lanes too often. \nFirst, carefully observe the environment.\nThen, reason through your decision step by step and present it in natural language.\nFinally, return the top 3 advisable longitudinal\u2013lateral action pairs, ranked from best to worst.\nFeasible longitudinal actions:\n  - accelerate\n  - decelerate\n  - keep\n  - stop\nFeasible lateral actions:\n  - follow_lane\n  - right\nNo past actions recorded. ",
+        "user": "Here is an overview of your environment:\nYou are currently driving in a highway scenario. There are incoming lanes on the left. There is a left-adjacent lane with the opposite direction. There is a right-adjacent lane with the same direction. \nYour velocity is -7.6 m/s, orientation is -3.025 rad, steering angle is 0.000 rad, and acceleration is 2.1 m/s\u00b2.\nHere is an overview of all relevant obstacles surrounding you:\n    - car 20007: It is driving on the left-adjacent lane in the opposite direction and is 5.0 meters behind you. Its velocity is 11.4 m/s, orientation is 0.077 rad, steering angle is 0.000 rad, and acceleration is 0.9 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20008: It is driving on the left-adjacent lane in the opposite direction and is 22.8 meters in front of you. Its velocity is 9.0 m/s, orientation is 0.342 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20011: It is driving on the left-adjacent lane in the opposite direction and is 54.1 meters in front of you. Its velocity is 6.9 m/s, orientation is 1.566 rad, steering angle is 0.000 rad, and acceleration is 1.2 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20016: It is driving on the left incoming lane and is 4.6 meters right of you. Its velocity is 7.3 m/s, orientation is 1.903 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is 6.4 sec.\n    - car 20017: It is driving on the left incoming lane and is 2.5 meters right of you. Its velocity is 7.3 m/s, orientation is 1.904 rad, steering angle is 0.000 rad, and acceleration is 1.2 m/s\u00b2. The time-to-collision is 6.2 sec.\n    - car 20018: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 5.6 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20020: It is driving on the left incoming lane and is far away from you. Its velocity is 5.7 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20022: It is driving on the left incoming lane and is far away from you. Its velocity is 5.6 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.1 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20023: It is driving on the left incoming lane and is far away from you. Its velocity is 3.6 m/s, orientation is 2.004 rad, steering angle is 0.000 rad, and acceleration is 1.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20027: It is driving on the left incoming lane and is far away from you. Its velocity is 3.3 m/s, orientation is 1.984 rad, steering angle is 0.000 rad, and acceleration is 1.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20029: It is driving on the left incoming lane and is far away from you. Its velocity is 0.0 m/s, orientation is 1.793 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20030: It is driving on the left incoming lane and is far away from you. Its velocity is 1.2 m/s, orientation is 1.728 rad, steering angle is 0.000 rad, and acceleration is 1.2 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20032: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 3.3 m/s, orientation is 1.984 rad, steering angle is 0.000 rad, and acceleration is 1.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20035: It is driving on the left incoming lane and is far away from you. Its velocity is 0.0 m/s, orientation is 1.714 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20037: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 0.0 m/s, orientation is 1.859 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20039: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 0.0 m/s, orientation is 1.728 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20042: It is driving on the left-adjacent lane in the opposite direction and is far away from you. Its velocity is 0.0 m/s, orientation is 1.633 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20066: It is driving on the right-adjacent lane in the same direction and is 43.5 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.707 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20067: It is driving on the right-adjacent lane in the same direction and is 36.5 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.752 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20068: It is driving on the same lane and is 37.5 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.708 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20069: It is driving on the same lane and is 27.7 meters in front of you. Its velocity is 0.0 m/s, orientation is -2.752 rad, steering angle is 0.000 rad, and acceleration is 0.0 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20072: It is driving on the same lane and is 20.5 meters in front of you. Its velocity is 0.5 m/s, orientation is -2.799 rad, steering angle is 0.000 rad, and acceleration is -0.8 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20073: It is driving on the right-adjacent lane in the same direction and is 22.1 meters in front of you. Its velocity is 2.3 m/s, orientation is -2.799 rad, steering angle is 0.000 rad, and acceleration is -1.7 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20074: It is driving on the same lane and is 11.8 meters in front of you. Its velocity is 2.0 m/s, orientation is -2.911 rad, steering angle is 0.000 rad, and acceleration is -1.5 m/s\u00b2. The time-to-collision is 2.2 sec.\n    - car 20076: It is driving on the right-adjacent lane in the same direction and is 8.9 meters in front of you. Its velocity is 8.9 m/s, orientation is -2.910 rad, steering angle is 0.000 rad, and acceleration is 0.7 m/s\u00b2. The time-to-collision is inf sec.\n    - car 20079: It is driving on the right-adjacent lane in the same direction and is 11.1 meters behind you. Its velocity is 9.9 m/s, orientation is 3.063 rad, steering angle is 0.000 rad, and acceleration is 0.7 m/s\u00b2. The time-to-collision is inf sec.\n"
+      },
+      "verification": {
+        "accelerate|follow_lane": {
+          "seconds": 0.0468,
+          "status": "safe"
+        },
+        "accelerate|left": {
+          "seconds": 0.0087,
+          "status": "error:AssertionError"
+        },
+        "accelerate|right": {
+          "seconds": 0.0531,
+          "status": "safe"
+        },
+        "decelerate|follow_lane": {
+          "seconds": 0.0472,
+          "status": "safe"
+        },
+        "decelerate|left": {
+          "seconds": 0.0066,
+          "status": "error:AssertionError"
+        },
+        "decelerate|right": {
+          "seconds": 0.0491,
+          "status": "safe"
+        },
+        "keep|follow_lane": {
+          "seconds": 0.1119,
+          "status": "safe"
+        },
+        "keep|left": {
+          "seconds": 0.0066,
+          "status": "error:AssertionError"
+        },
+        "keep|right": {
+          "seconds": 0.0473,
+          "status": "safe"
+        }
+      }
+    }
+  },
+  "scenario": "DEU_Goeppingen-37_1_T-4"
+}
