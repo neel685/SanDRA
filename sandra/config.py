@@ -55,8 +55,11 @@ class SanDRAConfiguration:
     highway_env: HighwayEnvConfig = field(default_factory=HighwayEnvConfig)
 
 
-COMMONROAD_REACH_SEMANTIC_ROOT = (
-    "/home/sebastian/Documents/Uni/Sandra/commonroad-reach-semantic"
+# Root of the commonroad-reach-semantic checkout. Set the environment variable
+# COMMONROAD_REACH_SEMANTIC_ROOT to override; the fallback is the original path.
+COMMONROAD_REACH_SEMANTIC_ROOT = os.getenv(
+    "COMMONROAD_REACH_SEMANTIC_ROOT",
+    "/home/sebastian/Documents/Uni/Sandra/commonroad-reach-semantic",
 )
 PROJECT_ROOT = os.path.dirname(
     os.path.dirname(os.path.abspath(__file__))
