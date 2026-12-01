@@ -80,3 +80,11 @@ All notable changes to this fork are documented here. The format follows
   runtime on held-out data, per configuration, class and site;
   `tools/plot_coverage.py` draws it (`docs/india/figures/phase2_coverage.png`,
   `docs/india/tables/phase2_coverage*.md`).
+- Per-type set-based prediction in `ReachVerifier.verify_sonia`, behind
+  `SanDRAConfiguration.spot_per_type` (default `False`, original
+  behaviour). New options `limits_file`, `spot_limit_level`,
+  `spot_safe_distance` and `spot_entry_zone`. Obstacles get their class's
+  calibrated SPOT limits (autos via the scenario's side table), lane changes
+  are allowed and SPOT's M3 is off; only obstacles that can reach the ego
+  vehicle within the horizon are predicted; phantoms cover the unobserved
+  road start for vehicles that appear later (`sandra/india/set_based.py`).

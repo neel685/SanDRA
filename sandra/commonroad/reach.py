@@ -1,4 +1,5 @@
 import copy
+import os
 from typing import Optional, Union, List
 import numpy as np
 from commonroad.scenario.scenario import Scenario
@@ -124,6 +125,10 @@ class ReachVerifier(VerifierBase):
         # vehicle id for the preceding vehicle
         self._preceding_veh_id = None
         self._other_a_max = 12. # m/s^2
+
+        # per-type set-based prediction (spot_per_type): computed once per verifier
+        self._per_type_predicted = False
+        self.spot_log = None
 
     def reset(
         self,
@@ -368,6 +373,8 @@ class ReachVerifier(VerifierBase):
         rules: List[Union[InterstateRule]],
         only_in_lane: bool = False,
     ) -> VerificationStatus:
+        if self.sandra_config.spot_per_type:
+            return self.verify_sonia_per_type(actions, rules)
         update_dict = {
             "Vehicle": {
                 0: {  # 0 means that all vehicles will be changed
@@ -409,6 +416,111 @@ class ReachVerifier(VerifierBase):
             actions=actions,
             rules=rules,
         )
+
+    def verify_sonia_per_type(
+        self,
+        actions: List[Union[LongitudinalAction, LateralAction]],
+        rules: List[Union[InterstateRule]],
+    ) -> VerificationStatus:
+        """Set-based verification with calibrated per-class SPOT limits.
+
+        The occupancy prediction does not depend on the action, so it is
+        computed once per verifier (original verify_sonia re-runs SPOT, which
+        then finds no obstacle left to predict)."""
+        if not self._per_type_predicted:
+            self.spot_log = self._predict_per_type()
+            self._per_type_predicted = True
+            log = self.spot_log
+            print(f"[Verifier] per-type SPOT: {log['relevant']} of {log['present'] + log['phantoms']} "
+                  f"obstacles predicted ({log['filtered']} filtered as unreachable), "
+                  f"{log['late_replaced']} late entrants replaced by {log['phantoms']} phantoms, "
+                  f"{log['late_kept']} kept with recorded trajectory, {log['spot_seconds']:.2f} s")
+        return self.verify_base(actions=actions, rules=rules)
+
+    def _predict_per_type(self) -> dict:
+        """Write per-type SPOT occupancy into the reach scenario; returns a log entry."""
+        import time
+
+        from sandra.india import set_based
+        from sandra.india.spot_limits import (
+            class_limits, fail_on_rejected_update, load_limits, per_type_update, vehicle_entry,
+        )
+
+        config = self.sandra_config
+        path = config.limits_file
+        limits = load_limits(path if os.path.isabs(path) else os.path.join(PROJECT_ROOT, path))
+        level = config.spot_limit_level
+        scenario = self.reach_config.scenario
+        ego = self.reach_config.vehicle.ego
+        ego_state = self.reach_config.planning_problem.initial_state
+        horizon = (config.h + 1) * scenario.dt
+
+        classes = set_based.obstacle_classes(scenario, set_based.load_meta(self.reach_config.general.path_scenario))
+        present = [o for o in scenario.dynamic_obstacles
+                   if o.initial_state.time_step == 0 and classes.get(o.obstacle_id) in limits["classes"]]
+        late = [o for o in scenario.dynamic_obstacles if o.initial_state.time_step > 0]
+
+        # vehicles appearing later: phantoms over the unobserved entry zones
+        phantoms, replaced, plim = [], [], set_based.phantom_limits(limits, level)
+        if config.spot_entry_zone > 0:
+            zones = set_based.entry_zones(scenario, config.spot_entry_zone, ego_state, ego.length)
+            replaced = [o for o in late
+                        if any(set_based.in_zone(o.initial_state.position, z) for z in zones)]
+            for obstacle in replaced:
+                scenario.remove_obstacle(obstacle)
+            phantoms = set_based.make_phantoms(zones, plim["v_max"], uncertain=True)
+
+        limits_by_id = {o.obstacle_id: class_limits(limits, classes[o.obstacle_id], level) for o in present}
+        limits_by_id.update({p.obstacle_id: plim for p in phantoms})
+        relevant, filtered = set_based.relevant_obstacles(
+            present + phantoms, ego_state, (ego.length, ego.width), ego.a_lon_max, limits_by_id, horizon)
+
+        spot_seconds = 0.0
+        if relevant:
+            spot_scenario = copy.deepcopy(scenario)
+            relevant_ids = {o.obstacle_id for o in relevant}
+            for phantom in phantoms:
+                if phantom.obstacle_id in relevant_ids:
+                    spot_scenario.add_objects(copy.deepcopy(phantom))
+            real = {o.obstacle_id: classes[o.obstacle_id] for o in relevant if o.obstacle_id < set_based.PHANTOM_ID_START}
+            pedestrians = [i for i in real if scenario.obstacle_by_id(i).obstacle_type.value == "pedestrian"]
+            update = per_type_update(limits, real, pedestrians, level=level, relaxed=list(limits["classes"]),
+                                     safe_distance=config.spot_safe_distance)
+            update.setdefault("Vehicle", {})
+            for phantom in phantoms:
+                if phantom.obstacle_id in relevant_ids:
+                    update["Vehicle"][phantom.obstacle_id] = vehicle_entry(plim, True, config.spot_safe_distance)
+            sonia_interface = SPOTInterface(scenario=spot_scenario,
+                                            planning_problem=self.reach_config.planning_problem)
+            sonia_interface.set_logging_mode(True)
+            start = time.perf_counter()
+            with fail_on_rejected_update():
+                prediction_dict, step, _, _ = sonia_interface.do_occupancy_prediction(
+                    prediction_horizon=config.h + 1, update_dict=update,
+                    for_obstacles=[spot_scenario.obstacle_by_id(i) for i in relevant_ids])
+            spot_seconds = time.perf_counter() - start
+            result = sonia_interface.postprocess_results(step, prediction_dict, increment=1e-2)
+            sonia_interface.update_scenario_with_results(result, scenario_to_update=spot_scenario)
+            for obstacle_id in relevant_ids:
+                predicted = spot_scenario.obstacle_by_id(obstacle_id)
+                if obstacle_id >= set_based.PHANTOM_ID_START:
+                    state = copy.deepcopy(predicted.initial_state)
+                    state.velocity = plim["v_max"] / 2  # point value for the reach scenario
+                    scenario.add_objects(type(predicted)(obstacle_id, predicted.obstacle_type,
+                                                         predicted.obstacle_shape, state, predicted.prediction))
+                else:
+                    scenario.obstacle_by_id(obstacle_id).prediction = predicted.prediction
+        return {
+            "obstacles": len(present) + len(late),
+            "present": len(present),
+            "late_replaced": len(replaced),
+            "late_kept": len(late) - len(replaced),
+            "phantoms": len(phantoms),
+            "relevant": len(relevant),
+            "filtered": len(filtered),
+            "level": level,
+            "spot_seconds": spot_seconds,
+        }
 
     def extract_corridor(self):
         # todo: goal shape?

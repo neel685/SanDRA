@@ -42,6 +42,14 @@ class SanDRAConfiguration:
     use_rules_in_reach: bool = False
     visualize_reach: bool = False
 
+    # Lane-less India extension. The defaults keep original SanDRA unchanged.
+    # Per-type set-based prediction (Phase 3, C2), used with use_sonia = True:
+    spot_per_type: bool = False  # calibrated limits per vehicle class instead of one shared setting
+    limits_file: str = "data/calibration/limits.json"  # relative to the project root, or absolute
+    spot_limit_level: str = "99"  # percentile level of the limits: "95", "99" or "99.5"
+    spot_safe_distance: bool = False  # SPOT's M3 (others keep a safe distance to the ego); off: Phase 2 coverage
+    spot_entry_zone: float = 15.0  # [m] unobserved zone at the road start covered by phantoms; 0 = none
+
     a_lim = 0.2
     v_err = 0.1
 
