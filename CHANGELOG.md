@@ -75,3 +75,8 @@ All notable changes to this fork are documented here. The format follows
   setting and per-obstacle maps from the calibrated per-class limits
   (lane changes allowed per class, SPOT's safe-distance abstraction M3
   optional).
+- `tools/coverage_test.py`: coverage of SPOT occupancy (share of recorded
+  footprints inside the predicted occupancy), mean occupancy area and SPOT
+  runtime on held-out data, per configuration, class and site;
+  `tools/plot_coverage.py` draws it (`docs/india/figures/phase2_coverage.png`,
+  `docs/india/tables/phase2_coverage*.md`).
