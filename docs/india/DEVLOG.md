@@ -75,6 +75,14 @@ come from upstream and are unrelated to this setup:
 The new regression test `test/india/test_regression_original.py`
 (2 tests) passes.
 
+`test/test_verifier.py` calls `matplotlib.use("TkAgg")` at import. pytest
+imports all test modules before running any, so in one `pytest test/` run
+every later `plt.show()` (for example in `test_road_network.py`) opens a
+Tk window and blocks until it is closed. Run the suite in two processes,
+which gives the same 14 passed / 6 failed:
+`pytest test/ --ignore=test/test_verifier.py`, then
+`pytest test/test_verifier.py`.
+
 **2. CommonRoad case study** (`tools/run_commonroad.py`, which builds the
 same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
 `qwen3:8b` with `think=False`:
