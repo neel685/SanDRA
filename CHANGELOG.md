@@ -46,3 +46,6 @@ All notable changes to this fork are documented here. The format follows
   type, CommonRoad type, SPOT class, everyday name, default footprint).
 - `sandra/india/iitd_sites.yaml`: carriageway band and travel direction per
   IIT Delhi site.
+- `tools/plot_iitd_sites.py`: raw positions, carriageway bands and the
+  estimated roads of the IIT Delhi sites
+  (`docs/india/figures/phase1_sites_raw.png`).
