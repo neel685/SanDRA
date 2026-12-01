@@ -145,6 +145,11 @@ All notable changes to this fork are documented here. The format follows
   drivers keep to the nearest road user beside them (p5 per speed bin and
   neighbour class, IIT Delhi training split), for rule R_IN2
   (`docs/india/tables/phase5_clearance.md`).
+- `tools/rules_eval.py`: R_IN1–R_IN5 one by one and in the cumulative sets
+  of rule priority relaxation, with and without follower responsibility, on
+  held-out scenarios (`docs/india/tables/phase5_rules_eval.md`). Every
+  scenario and setting runs in a child process, so a C++ abort of
+  reach-semantic is recorded as an error and the batch goes on.
 - `tools/strip_eval.py`: strip actions against lane actions on held-out
   scenarios per map, prediction and strip width
   (`docs/india/tables/phase4_strip_eval*.md`); `docs/india/RESULTS.md`,
