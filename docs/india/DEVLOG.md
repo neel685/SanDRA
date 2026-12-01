@@ -330,3 +330,82 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
 - **Runs:** `strip_eval.py` 60 scenarios on strips and lanes about 11 min;
   width sweep 0.7 m (slow build, about 1 h) and 1.5 m about 5 min.
   Results in `RESULTS.md`, Phase 4.
+
+## 2026-12-01 — Phase 5: Indian rules, follower responsibility, rule priority
+
+- **Regulation text:** only the Indian Kanoon copy of the Motor Vehicles
+  (Driving) Regulations, 2017 (G.S.R. 634(E)) was retrievable, and it is
+  marked there as not verified; the MoRTH pages and the PDF path return a
+  JavaScript shell. All clauses in `INDIAN_RULE_INFO` are UNVERIFIED.
+  Clauses used: 17(1) safe distance, 16(3) speed limit, 14(2) overtake on
+  the right (provisos: stationary vehicle, vehicle turning right, marked
+  lanes), 4(3) keep left, 14(6) return to the left. No clause sets a
+  lateral clearance (R_IN2 rests on 5(4) and 14(1) and the data).
+- **Clearance d(v, type):** nearest left/right neighbour with longitudinal
+  overlap, every 0.5 s of the training split, car subjects (the ego class).
+  22 % of all pairs (17 % for cars) have overlapping boxes: axis-aligned,
+  partly class-default footprints; LCV/HCV down to -3 m. Those are dropped;
+  p5 of the rest per speed bin rises with speed (cars 0.11 → 0.33 m, M2W
+  0.04 → 0.49 m, buses 0.39 → 0.97 m). Pedestrian and bicycle cells are thin
+  (168 / 247 gaps) and fall back to pooled values.
+- **reach-semantic findings** (dependency unchanged):
+  - The C++ position predicates (Behind_V, InFrontOf_V, LeftOf_V,
+    RightOf_V, SafeDistance_V) read obstacles from the scenario XML, not
+    from the in-memory scenario, and convert them in a frame whose
+    longitudinal origin differs from the reach nodes' by the 15 m reference
+    path extension (eps2 = 5 m in `EgoLaneNetwork`). A leader 4 m ahead was
+    not "behind"; with eps2 = 0 the frames agree. Found by bisecting the
+    leader position at which Behind_V flips.
+  - SafeDistance_V takes the ego deceleration from the current
+    `a_lon_min`, which SanDRA's actions set to -0.2 (keep) or +0.2
+    (accelerate), so the required gap is v²/0.4 (250 m at 10 m/s). This
+    also concerns original SanDRA's R_G1 (not changed, not checked in
+    highway-env).
+  - The C++ backend aborts the process when the velocity bounds leave no
+    state (accelerate with a speed cap just above v0).
+  - Python predicates are looked up through the `predicates` package
+    attribute, so SanDRA registers `IndBehind_V`, `IndLeftOf_V`,
+    `IndRightOf_V`, `IndSafeDistance_V` at run time; they use the semantic
+    model's vehicle predictions in the reach nodes' frame. The semantic
+    model is built once at the verifier's construction, so under per-type
+    SPOT the rule targets are constant-velocity ghosts added before it
+    (otherwise Beside_V would read the recorded future).
+- **Encodings and decisions:**
+  - R_IN1 safe distance with the leader braking at least as hard as the
+    ego vehicle can (the calibrated p99 braking of cars, 3.1 m/s², is far
+    below an emergency stop and made the gap 0); speed bound per reach node
+    from its largest speed (conservative).
+  - R_IN5 first as "touches the left portion": with InLanelet meaning
+    "footprint touches strip", a straddling position satisfied both a
+    right shift and the rule. Now it forbids the strips entirely right of
+    the portion start (left 50 % of the road, or the ego vehicle's right
+    edge if further right).
+  - R_IN2 and R_IN3 are configuration changes (widened footprints, v cap),
+    restored when the rule is dropped; R_IN3 infeasibility is decided
+    before reach (see the abort above).
+  - Speed limit 50 km/h: no signed limits in the converted scenarios.
+  - Follower responsibility: occupancy of road users fully behind the ego
+    (and entry phantoms) is cut out of the band of the ego vehicle's
+    current strips; changing strips into them stays unsafe.
+- **Commits** were split from one working tree with staged intermediate
+  versions (rule table, rule verification, follower responsibility, rule
+  priority), each tested before committing.
+- **Tests:** `test/india/test_india_rules.py` (11: rule table and order,
+  defaults, clearance lookup, one synthetic scenario per rule where the rule
+  decides, priority relaxation incl. a collision that stays unsafe,
+  follower responsibility, rule ghosts), `test/india/test_clearance.py`.
+- **Evaluation crash (fixed in 5a8f1d8):** the first full run of
+  `tools/rules_eval.py` died at scenario 17 of 60 with
+  `std::logic_error: <CollisionChecker> Buffering polygon failed`, only
+  with follower responsibility. Cutting a follower's SPOT occupancy by the
+  ego band left parts about 1 µm wide (area ~1e-5 m², above the old 1e-6
+  filter). A 1 mm opening of every clipped part removes them; polygons
+  nested in geometry collections were also dropped before and are kept
+  now. The evaluation runs every scenario and setting in a child process
+  since. The waiter loop missed the crash because `pgrep -f` matched its
+  own command line; the rerun was waited on directly.
+- **Evaluation:** 60 held-out scenarios, 3 settings, 0 errors, about 35 min.
+  R_IN3 dominates: the 9 scenarios starting above 50 km/h are frozen by it
+  under most-likely prediction, so "R_IN3 dropped" is mostly "already
+  speeding at t = 0" (G(v ≤ limit) cannot hold at the first step). Open:
+  a "decelerate towards the limit" variant of R_IN3.

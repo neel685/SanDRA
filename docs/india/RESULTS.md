@@ -399,3 +399,117 @@ Strip width (strip map, strip actions; lane actions in the tables):
 - **Runtime** stays well under a second per decision except the one-time
   verifier build on the strip map (3.3 s at 1 m), which is dominated by
   reach-semantic's semantic model, not SPOT.
+
+## Phase 5 — Indian rules, follower responsibility, rule priority (C3, C4)
+
+Rules R_IN1–R_IN5 (`sandra.rules.IndianRule`, `rule_set = "india"`) on the
+strip map with strip actions. Source clauses of the Motor Vehicles
+(Driving) Regulations, 2017 are recorded per rule but **all are
+UNVERIFIED**: only an unverified copy of the text could be retrieved.
+
+| Rule | Meaning | Clause (unverified) | Class | Encoding |
+|---|---|---|---|---|
+| R_IN1 | safe distance to the leader | 17(1), 17(3) | safety | LTLf, `IndSafeDistance_V` |
+| R_IN2 | lateral clearance d(v, type) | none (5(4), 14(1)) | safety | footprints widened by d |
+| R_IN3 | speed limit (50 km/h assumed) | 16(3), 16(5) | safety | v cap |
+| R_IN4 | overtake on the right | 14(2) + provisos | convenience | LTLf, `Beside_V`, `IndRightOf_V` |
+| R_IN5 | keep left unless overtaking | 4(3), 4(4), 14(6) | convenience | LTLf, negated `InLanelet` |
+
+Leader = in front and overlapping the ego vehicle's strips; vehicles to
+pass = slower (by ≥ 0.5 m/s) moving vehicles ahead or beside, within 40 m,
+at most 3. Relaxation order: R_IN5, R_IN4, R_IN3, R_IN2, R_IN1; collision
+freedom is never dropped.
+
+### Lateral clearance d(v, type)
+
+p5 of the gap between a car and its nearest left/right neighbour with
+longitudinal overlap, IIT Delhi training split, 422,969 gaps (overlapping
+boxes, 17 %, dropped; `tables/phase5_clearance.md`):
+
+| Neighbour | 0–3 m/s | 3–6 | 6–9 | 9–12 | ≥ 12 m/s |
+|---|---|---|---|---|---|
+| Car | 0.11 | 0.14 | 0.32 | 0.31 | 0.33 |
+| M2W | 0.04 | 0.06 | 0.19 | 0.28 | 0.49 |
+| M3W | 0.11 | 0.15 | 0.30 | 0.42 | 0.62 |
+| Bus | 0.39 | 0.54 | 0.47 | 0.97 | 0.70 |
+| LCV / HCV | 0.05–0.23 | | | | |
+
+Drivers keep 4–40 cm at low speed and more as speed rises; buses get the
+widest berth. Bicycle and pedestrian cells are too thin (247 / 168 gaps)
+and use pooled values.
+
+### Effect of the rules
+
+All available pairs of the 60 held-out scenarios
+(`tools/rules_eval.py`, `tables/phase5_rules_eval.md`); per-type =
+strict SPOT (p99, M3 off, phantoms), h = 8; most-likely h = 15.
+
+| Rules | Not frozen: most-likely | per-type | per-type + follower responsible |
+|---|---|---|---|
+| none | 100 % | 68.3 % | **83.3 %** |
+| R_IN1 | 98.3 % | 66.7 % | 83.3 % |
+| R_IN2 | 100 % | 66.7 % | 81.7 % |
+| R_IN3 | 85.0 % | 56.7 % | 68.3 % |
+| R_IN4 | 96.7 % | 66.7 % | 83.3 % |
+| R_IN5 | 100 % | 68.3 % | 83.3 % |
+| all five | 81.7 % | 53.3 % | 65.0 % |
+
+Safe pairs removed by each rule (share of the safe pairs without rules):
+
+| Rule | most-likely | per-type | per-type + follower |
+|---|---|---|---|
+| R_IN1 | 9.3 % | 7.7 % | 7.2 % |
+| R_IN2 | 0.9 % | 4.1 % | 5.1 % |
+| R_IN3 | 18.2 % | 18.5 % | 18.1 % |
+| R_IN4 | 5.0 % | 1.6 % | 1.0 % |
+| R_IN5 | 1.6 % | 3.9 % | 2.2 % |
+| all five | 29.8 % | 30.8 % | 29.6 % |
+
+### Rule priority relaxation
+
+All available pairs as candidates; share of scenarios in which a rule had
+to be dropped to find a safe pair (cumulative: dropping R_IN3 implies R_IN5
+and R_IN4 were dropped first):
+
+| Setting | All rules kept | R_IN5 | R_IN4 | R_IN3 | R_IN2 | R_IN1 | Frozen even without rules |
+|---|---|---|---|---|---|---|---|
+| most-likely | 81.7 % | 18.3 % | 18.3 % | 16.7 % | 1.7 % | 1.7 % | 0 % |
+| per-type | 53.3 % | 15.0 % | 15.0 % | 15.0 % | 3.3 % | 1.7 % | 31.7 % |
+| per-type + follower | 65.0 % | 18.3 % | 18.3 % | 18.3 % | 3.3 % | 0 % | 16.7 % |
+
+- **Follower responsibility halves the frozen scenarios** under per-type
+  SPOT (31.7 % → 16.7 %, mean safe pairs 8.2 → 11.2). This is the case
+  Phase 4 left open: a vehicle behind that could reach the ego under its
+  p99 limits no longer freezes it.
+- **R_IN3 is the dominant rule, and mostly for a trivial reason.** 15 % of
+  the scenarios start above 50 km/h (median initial speed 10.1 m/s). Under
+  most-likely prediction R_IN3's 9 freezes are exactly these 9 scenarios:
+  G(v ≤ limit) is false at the first step whatever the ego does. Rule
+  priority then drops R_IN5 and R_IN4 uselessly before R_IN3. A variant
+  "at or below the limit, or decelerating" would keep R_IN3 meaningful;
+  the 50 km/h limit itself is an assumption (no signed limits in the data).
+- **The convenience rules almost never decide alone.** R_IN4 and R_IN5
+  remove 1–5 % of the safe pairs and freeze at most 2 scenarios; whenever
+  they are dropped, R_IN3 (and in 1–2 scenarios R_IN1 or R_IN2) is the real
+  cause.
+- **R_IN1 and R_IN2 cost few options:** 7–9 % and 1–5 % of the safe pairs.
+  R_IN2 matters more under SPOT, whose occupancies already leave little
+  lateral room.
+- **Runtime** is unchanged: 0.02–0.06 s per verification, 3.2–3.3 s verifier
+  build.
+
+### reach-semantic findings (dependency unchanged)
+
+- The C++ position predicates (Behind_V, InFrontOf_V, LeftOf_V, RightOf_V,
+  SafeDistance_V) read obstacles from the scenario XML and use a frame
+  offset by the 15 m reference-path extension; Python replacements
+  (`IndBehind_V`, `IndLeftOf_V`, `IndRightOf_V`, `IndSafeDistance_V`) are
+  registered at run time.
+- C++ SafeDistance_V takes the ego deceleration from the action-restricted
+  `a_lon_min` (−0.2 m/s² for KEEP), demanding v²/0.4 of gap. **Original
+  SanDRA's R_G1 is likely affected**; not changed and not re-checked in
+  highway-env.
+- The C++ backend terminates the process (not an exception) when the
+  velocity bounds leave no state, and when the collision checker cannot
+  buffer a degenerate polygon. SanDRA checks R_IN3 feasibility before reach
+  and cleans clipped occupancies.
