@@ -347,3 +347,55 @@ Ablation of the per-type setting (strip map / lane map, not frozen):
   such vehicles is a rule question for Phase 5.
 - **Still frozen:** dense DEL2 (30 % not frozen under every strict
   setting).
+
+## Phase 4 — strip actions (C1)
+
+Lateral actions on the strip map: KEEP_STRIPS (stay within the strips the
+ego footprint occupies), SHIFT_LEFT/RIGHT_k (that set moved by k ≤ 2
+strips) and ENTER_GAP (the nearest free lateral interval ahead wide enough
+for the ego plus 0.5 m). Each becomes a disjunction of `InLanelet_i`
+atoms. All available (longitudinal, lateral) pairs were verified on the 60
+held-out scenarios of Phases 2–3 (`tools/strip_eval.py`; tables
+`tables/phase4_strip_eval*.md`). Most-likely prediction uses h = 15;
+per-type SPOT (strict: p99, M3 off, phantoms) uses h = 8.
+
+| Map | Lateral actions | Prediction | Not frozen | Mean safe / available pairs | Build | Verification per pair |
+|---|---|---|---|---|---|---|
+| lanes | lane | most-likely | 100 % | 7.8 / 7.9 | 0.9 s | 0.03 s |
+| lanes | lane | per-type | 70.0 % | 4.2 / 7.9 | 0.9 s | 0.03 s |
+| strips 1 m | lane | most-likely | 100 % | 9.0 / 9.0 | 3.3 s | 0.04 s |
+| strips 1 m | **strip** | most-likely | 100 % | **15.5** / 15.6 | 3.3 s | 0.05 s |
+| strips 1 m | lane | per-type | 66.7 % | 4.5 / 9.0 | 3.3 s | 0.05 s |
+| strips 1 m | **strip** | per-type | **68.3 %** | **8.2** / 15.6 | 3.3 s | 0.04 s |
+
+Strip width (strip map, strip actions; lane actions in the tables):
+
+| Strip width | Strips (mean) | Not frozen, most-likely / per-type | Mean safe pairs, per-type | Build |
+|---|---|---|---|---|
+| 0.7 m | 17.8 | 100 % / 68.3 % | 8.6 | 35.9 s |
+| 1.0 m | 12.5 | 100 % / 68.3 % | 8.2 | 3.3 s |
+| 1.5 m | 8.3 | 100 % / 68.3 % | 7.6 | 1.7 s |
+
+- **Strip actions give more safe options, not fewer frozen scenarios.**
+  Under per-type SPOT the mean number of safe pairs rises from 4.5 to 8.2
+  (+82 %) and every strip action is used (KEEP_STRIPS 19 %, SHIFT_*_1
+  35 %, SHIFT_*_2 36 %, ENTER_GAP 11 % of the safe pairs), but only one
+  more scenario (of 60) gets a safe pair.
+- **The remaining freezes are mostly longitudinal.** In the frozen
+  scenarios no lateral choice helps; mostly a vehicle behind or beside can
+  reach the ego under its p99 limits whatever the ego does. This is the follower case that
+  Phase 5 handles by a rule (the follower is responsible).
+- **Width:** the outcome does not depend on the strip width in 0.7–1.5 m;
+  build time does (reach-semantic's region intersections, ×11 from 1 m to
+  0.7 m). 1 m stays the default.
+- **Correction of the Phase 3 strip-map numbers.** reach-semantic shrinks
+  lanelet regions by 5 cm (`buffer_polygon = -0.05`); on 1 m strips this
+  left 10 cm holes that held the ego's initial position in 3 of 60
+  scenarios, which then failed every lateral formula. With
+  `use_strips` the shrink is now 0 (lane maps unchanged). The Phase 3
+  strip-map rows were affected: with the fix, original lane actions under
+  per-type SPOT give 66.7 % (was 63.3 %), and with most-likely prediction
+  no scenario is frozen on either map.
+- **Runtime** stays well under a second per decision except the one-time
+  verifier build on the strip map (3.3 s at 1 m), which is dominated by
+  reach-semantic's semantic model, not SPOT.

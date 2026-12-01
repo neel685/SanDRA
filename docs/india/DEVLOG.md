@@ -305,3 +305,28 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
 - **Tests:** `test/india/test_set_based.py` (limits, relevance filter, entry
   zones and phantoms, classes, verifier integration, area smaller than the
   default).
+
+## 2026-12-01 — Phase 4: strip actions
+
+- **Decision from the Phase 3 review:** the follower is responsible for
+  vehicles closing from behind; this becomes a Phase 5 rule, not a change
+  of the prediction.
+- **Actions:** `StripLateralAction` in `sandra/actions.py` (KEEP_STRIPS,
+  SHIFT_LEFT/RIGHT_1..3, ENTER_GAP); LTL templates in `ActionLTL` use
+  placeholders (`InStripsCurrent`, `InStripsLeft{k}`, …) that
+  `ReachVerifier.parse_action` replaces by `InLanelet_i` disjunctions from
+  `EgoStripNetwork`. Lane actions and their templates are untouched;
+  identical template strings would have made the enum values aliases, so
+  every template is distinct (tested).
+- **EgoStripNetwork** (`sandra/utility/road_network.py`): occupied strips
+  from the footprint's lateral extent, shifts clipped at the road edge
+  (a shift fully off the road is not offered), gaps from obstacles within
+  max(10 m, 2 s × v) ahead; a gap must fit the ego width plus 0.5 m.
+- **Bug found: region holes.** 3 of 60 strip scenarios were frozen even
+  with most-likely prediction. The ego reference point lay between two
+  shrunk lanelet regions (`buffer_polygon = -0.05`), so no reach node
+  satisfied any `InLanelet`. Fixed by setting the buffer to 0 under
+  `use_strips` (`test_strip_regions_have_no_holes`).
+- **Runs:** `strip_eval.py` 60 scenarios on strips and lanes about 11 min;
+  width sweep 0.7 m (slow build, about 1 h) and 1.5 m about 5 min.
+  Results in `RESULTS.md`, Phase 4.
