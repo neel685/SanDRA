@@ -188,6 +188,7 @@ data/*
 !data/calibration/
 data/calibration/*
 !data/calibration/class_map.yaml
+!data/calibration/limits.json
 # Local assistant settings and model weights
 .claude/settings.local.json
 *.safetensors

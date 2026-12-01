@@ -12,7 +12,9 @@ All notable changes to this fork are documented here. The format follows
   first versions that accept the `think` argument.
 
 ### Added
-- Git-ignore rules for datasets (`data/`), model weights and local settings.
+- Git-ignore rules for datasets (`data/`), model weights and local settings;
+  `data/calibration/limits.json` (aggregate statistics, no raw data) is
+  tracked.
 - `data/README.md` describing where each dataset goes.
 - `docs/india/DEVLOG.md` development log.
 - `SanDRAConfiguration.ollama_think` (default `None`, Ollama's own default)
@@ -58,3 +60,7 @@ All notable changes to this fork are documented here. The format follows
   occupancy.
 - `docs/india/RESULTS.md`, Phase 1: converted sites and the feasibility
   gate on DEL_2 (`docs/india/tables/phase1_*`, `docs/india/figures/`).
+- `tools/calibrate_limits.py` and `data/calibration/limits.json`: per-class
+  speed and acceleration limits (95th/99th/99.5th percentile) from the
+  IIT Delhi data, with sample sizes, flags for classes with too little data
+  and the SPOT limits per level (`docs/india/tables/phase2_calibration*`).

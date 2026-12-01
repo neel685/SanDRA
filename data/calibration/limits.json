@@ -1,0 +1,658 @@
+{
+ "meta": {
+  "generated_by": "tools/calibrate_limits.py",
+  "source": "IIT Delhi UAV MVT data, Zenodo 10.5281/zenodo.17745347 (CC-BY-4.0)",
+  "sites": [
+   "DEL2",
+   "DEL3",
+   "DEL4",
+   "DEL5",
+   "NDA1",
+   "NDA2"
+  ],
+  "train_fraction": 0.7,
+  "train_until_s": {
+   "DEL2": 2652.6867030999997,
+   "DEL3": 2652.6867030999997,
+   "DEL4": 2808.1019631,
+   "DEL5": 2808.0786069,
+   "NDA1": 1735.9148198,
+   "NDA2": 1735.9148198
+  },
+  "trim_samples": 7,
+  "min_duration_s": 3.0,
+  "min_tracks": 50,
+  "smoothing": {
+   "method": "savgol",
+   "window": 15,
+   "polyorder": 3
+  },
+  "levels": [
+   "95",
+   "99",
+   "99.5"
+  ],
+  "default_level": "99",
+  "spot_mapping": "v_max = v, a_max = a_abs, a_max_long = a_lon_pos, a_min_long = -a_lon_neg",
+  "note": "SPOT has no lateral-acceleration limit; a_lat_abs is reported only"
+ },
+ "classes": {
+  "M2W": {
+   "type_names": [
+    "Motorcycle"
+   ],
+   "spot_class": "Motorcycle",
+   "source": "data",
+   "n_tracks": 5479,
+   "n_samples": 1259870,
+   "tracks_per_site": {
+    "DEL2": 1609,
+    "DEL3": 1521,
+    "DEL4": 775,
+    "DEL5": 739,
+    "NDA1": 442,
+    "NDA2": 393
+   },
+   "calibrated": true,
+   "quantiles": {
+    "95": {
+     "v": 13.163318608584042,
+     "a_lon_pos": 1.0064423215067908,
+     "a_lon_neg": 1.2995167831352823,
+     "a_lat_abs": 0.47243085389448203,
+     "a_abs": 1.208084477803601
+    },
+    "99": {
+     "v": 15.725490671817273,
+     "a_lon_pos": 1.4844870094692026,
+     "a_lon_neg": 2.053386845846273,
+     "a_lat_abs": 0.8318877864772676,
+     "a_abs": 1.864676679734634
+    },
+    "99.5": {
+     "v": 16.743000519939613,
+     "a_lon_pos": 1.6954346972973426,
+     "a_lon_neg": 2.373353169690589,
+     "a_lat_abs": 1.0193641144807142,
+     "a_abs": 2.152303063923127
+    }
+   },
+   "footprint": {
+    "width": 1.0,
+    "length": 2.5,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 13.163318608584042,
+     "a_max": 1.208084477803601,
+     "a_max_long": 1.0064423215067908,
+     "a_min_long": -1.2995167831352823
+    },
+    "99": {
+     "v_max": 15.725490671817273,
+     "a_max": 1.864676679734634,
+     "a_max_long": 1.4844870094692026,
+     "a_min_long": -2.053386845846273
+    },
+    "99.5": {
+     "v_max": 16.743000519939613,
+     "a_max": 2.152303063923127,
+     "a_max_long": 1.6954346972973426,
+     "a_min_long": -2.373353169690589
+    }
+   }
+  },
+  "M3W": {
+   "type_names": [
+    "Tuk-Tuk"
+   ],
+   "spot_class": "PassengerCar",
+   "source": "data",
+   "n_tracks": 2260,
+   "n_samples": 664631,
+   "tracks_per_site": {
+    "DEL2": 732,
+    "DEL3": 741,
+    "DEL4": 275,
+    "DEL5": 193,
+    "NDA1": 171,
+    "NDA2": 148
+   },
+   "calibrated": true,
+   "quantiles": {
+    "95": {
+     "v": 10.927251377223252,
+     "a_lon_pos": 0.8681271396177115,
+     "a_lon_neg": 1.1299612308484814,
+     "a_lat_abs": 0.20319698049406248,
+     "a_abs": 0.9992815189969169
+    },
+    "99": {
+     "v": 12.522784943397308,
+     "a_lon_pos": 1.3908095238829272,
+     "a_lon_neg": 2.1776801531857752,
+     "a_lat_abs": 0.35860938563719297,
+     "a_abs": 1.7596890346191132
+    },
+    "99.5": {
+     "v": 13.239747497073337,
+     "a_lon_pos": 1.625531633278125,
+     "a_lon_neg": 2.737073784931634,
+     "a_lat_abs": 0.4438025190231795,
+     "a_abs": 2.2440124425672194
+    }
+   },
+   "footprint": {
+    "width": 1.3,
+    "length": 2.65,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 10.927251377223252,
+     "a_max": 0.9992815189969169,
+     "a_max_long": 0.8681271396177115,
+     "a_min_long": -1.1299612308484814
+    },
+    "99": {
+     "v_max": 12.522784943397308,
+     "a_max": 1.7596890346191132,
+     "a_max_long": 1.3908095238829272,
+     "a_min_long": -2.1776801531857752
+    },
+    "99.5": {
+     "v_max": 13.239747497073337,
+     "a_max": 2.2440124425672194,
+     "a_max_long": 1.625531633278125,
+     "a_min_long": -2.737073784931634
+    }
+   }
+  },
+  "Car": {
+   "type_names": [
+    "Car"
+   ],
+   "spot_class": "PassengerCar",
+   "source": "data",
+   "n_tracks": 6670,
+   "n_samples": 2033508,
+   "tracks_per_site": {
+    "DEL2": 2098,
+    "DEL3": 2011,
+    "DEL4": 919,
+    "DEL5": 602,
+    "NDA1": 550,
+    "NDA2": 490
+   },
+   "calibrated": true,
+   "quantiles": {
+    "95": {
+     "v": 12.97698793389834,
+     "a_lon_pos": 1.1507280849192658,
+     "a_lon_neg": 1.3191044987186455,
+     "a_lat_abs": 0.18529820997180108,
+     "a_abs": 1.2455173069763616
+    },
+    "99": {
+     "v": 16.389898462701307,
+     "a_lon_pos": 2.1288937479908223,
+     "a_lon_neg": 3.062993972952816,
+     "a_lat_abs": 0.3782623244823264,
+     "a_abs": 2.4985530396390057
+    },
+    "99.5": {
+     "v": 17.6161659938531,
+     "a_lon_pos": 2.4638328624677164,
+     "a_lon_neg": 3.944111899625772,
+     "a_lat_abs": 0.4930268991272034,
+     "a_abs": 3.199716508290714
+    }
+   },
+   "footprint": {
+    "width": 2.0,
+    "length": 5.0,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 12.97698793389834,
+     "a_max": 1.2455173069763616,
+     "a_max_long": 1.1507280849192658,
+     "a_min_long": -1.3191044987186455
+    },
+    "99": {
+     "v_max": 16.389898462701307,
+     "a_max": 2.4985530396390057,
+     "a_max_long": 2.1288937479908223,
+     "a_min_long": -3.062993972952816
+    },
+    "99.5": {
+     "v_max": 17.6161659938531,
+     "a_max": 3.199716508290714,
+     "a_max_long": 2.4638328624677164,
+     "a_min_long": -3.944111899625772
+    }
+   }
+  },
+  "LCV": {
+   "type_names": [
+    "Medium Vehicle"
+   ],
+   "spot_class": "PassengerCar",
+   "source": "data",
+   "n_tracks": 1334,
+   "n_samples": 453515,
+   "tracks_per_site": {
+    "DEL2": 515,
+    "DEL3": 538,
+    "DEL4": 88,
+    "DEL5": 103,
+    "NDA1": 37,
+    "NDA2": 53
+   },
+   "calibrated": true,
+   "quantiles": {
+    "95": {
+     "v": 11.180328515478573,
+     "a_lon_pos": 1.1490556650317671,
+     "a_lon_neg": 1.2805956762415,
+     "a_lat_abs": 0.1879385727672978,
+     "a_abs": 1.230827530199751
+    },
+    "99": {
+     "v": 13.392662537459495,
+     "a_lon_pos": 2.8018080122507385,
+     "a_lon_neg": 2.834262118437514,
+     "a_lat_abs": 0.3429948763534181,
+     "a_abs": 2.8349006849405
+    },
+    "99.5": {
+     "v": 14.54140545915015,
+     "a_lon_pos": 3.4237287020657954,
+     "a_lon_neg": 3.753659306040592,
+     "a_lat_abs": 0.4310152970404698,
+     "a_abs": 3.5678646142157038
+    }
+   },
+   "footprint": {
+    "width": 2.6667,
+    "length": 5.8333,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 11.180328515478573,
+     "a_max": 1.230827530199751,
+     "a_max_long": 1.1490556650317671,
+     "a_min_long": -1.2805956762415
+    },
+    "99": {
+     "v_max": 13.392662537459495,
+     "a_max": 2.8349006849405,
+     "a_max_long": 2.8018080122507385,
+     "a_min_long": -2.834262118437514
+    },
+    "99.5": {
+     "v_max": 14.54140545915015,
+     "a_max": 3.5678646142157038,
+     "a_max_long": 3.4237287020657954,
+     "a_min_long": -3.753659306040592
+    }
+   }
+  },
+  "Bus": {
+   "type_names": [
+    "Bus"
+   ],
+   "spot_class": "Bus",
+   "source": "data",
+   "n_tracks": 245,
+   "n_samples": 98861,
+   "tracks_per_site": {
+    "DEL2": 103,
+    "DEL3": 103,
+    "DEL4": 17,
+    "DEL5": 12,
+    "NDA1": 4,
+    "NDA2": 6
+   },
+   "calibrated": true,
+   "quantiles": {
+    "95": {
+     "v": 10.534265470415505,
+     "a_lon_pos": 1.5858453939916106,
+     "a_lon_neg": 1.570130190214349,
+     "a_lat_abs": 0.1593959202960996,
+     "a_abs": 1.583756980787483
+    },
+    "99": {
+     "v": 12.1624469903136,
+     "a_lon_pos": 3.9800424738671984,
+     "a_lon_neg": 5.52192566859786,
+     "a_lat_abs": 0.27976246839365126,
+     "a_abs": 4.599167363768144
+    },
+    "99.5": {
+     "v": 13.197693862208402,
+     "a_lon_pos": 4.84233418852012,
+     "a_lon_neg": 6.885534212279068,
+     "a_lat_abs": 0.3345061717149505,
+     "a_abs": 5.96491383639813
+    }
+   },
+   "footprint": {
+    "width": 2.6,
+    "length": 12.0,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 10.534265470415505,
+     "a_max": 1.583756980787483,
+     "a_max_long": 1.5858453939916106,
+     "a_min_long": -1.570130190214349
+    },
+    "99": {
+     "v_max": 12.1624469903136,
+     "a_max": 4.599167363768144,
+     "a_max_long": 3.9800424738671984,
+     "a_min_long": -5.52192566859786
+    },
+    "99.5": {
+     "v_max": 13.197693862208402,
+     "a_max": 5.96491383639813,
+     "a_max_long": 4.84233418852012,
+     "a_min_long": -6.885534212279068
+    }
+   }
+  },
+  "HCV": {
+   "type_names": [
+    "Heavy Vehicle"
+   ],
+   "spot_class": "Truck",
+   "source": "data",
+   "n_tracks": 285,
+   "n_samples": 54831,
+   "tracks_per_site": {
+    "DEL2": 28,
+    "DEL3": 61,
+    "DEL4": 24,
+    "DEL5": 27,
+    "NDA1": 61,
+    "NDA2": 84
+   },
+   "calibrated": true,
+   "quantiles": {
+    "95": {
+     "v": 13.36578192275179,
+     "a_lon_pos": 2.833876454684436,
+     "a_lon_neg": 2.737821366491056,
+     "a_lat_abs": 0.29169840649818546,
+     "a_abs": 2.789800518728574
+    },
+    "99": {
+     "v": 15.12101148533922,
+     "a_lon_pos": 5.0864081257235,
+     "a_lon_neg": 6.291045797542284,
+     "a_lat_abs": 0.5222482541807261,
+     "a_abs": 5.602032885373077
+    },
+    "99.5": {
+     "v": 15.737562372427814,
+     "a_lon_pos": 5.639594794727528,
+     "a_lon_neg": 7.441019333558993,
+     "a_lat_abs": 0.6298981429257549,
+     "a_abs": 6.536888884668137
+    }
+   },
+   "footprint": {
+    "width": 3.3333,
+    "length": 12.5,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 13.36578192275179,
+     "a_max": 2.789800518728574,
+     "a_max_long": 2.833876454684436,
+     "a_min_long": -2.737821366491056
+    },
+    "99": {
+     "v_max": 15.12101148533922,
+     "a_max": 5.602032885373077,
+     "a_max_long": 5.0864081257235,
+     "a_min_long": -6.291045797542284
+    },
+    "99.5": {
+     "v_max": 15.737562372427814,
+     "a_max": 6.536888884668137,
+     "a_max_long": 5.639594794727528,
+     "a_min_long": -7.441019333558993
+    }
+   }
+  },
+  "Bicycle": {
+   "type_names": [
+    "Bicycle"
+   ],
+   "spot_class": "Bicycle",
+   "source": "data",
+   "n_tracks": 46,
+   "n_samples": 11484,
+   "tracks_per_site": {
+    "DEL2": 2,
+    "DEL4": 12,
+    "DEL5": 27,
+    "NDA1": 5
+   },
+   "calibrated": false,
+   "quantiles": {
+    "95": {
+     "v": 5.995232691536967,
+     "a_lon_pos": 0.4705832250138171,
+     "a_lon_neg": 0.5856036017639135,
+     "a_lat_abs": 0.26066765378906526,
+     "a_abs": 0.5553515186132869
+    },
+    "99": {
+     "v": 6.674106497473918,
+     "a_lon_pos": 0.7878591941002562,
+     "a_lon_neg": 1.3636370710487948,
+     "a_lat_abs": 0.42382249534212957,
+     "a_abs": 1.1461488319115813
+    },
+    "99.5": {
+     "v": 6.817680556838149,
+     "a_lon_pos": 1.1600457750424198,
+     "a_lon_neg": 1.6075928690487216,
+     "a_lat_abs": 0.5398491962196854,
+     "a_abs": 1.4663566108009212
+    }
+   },
+   "footprint": {
+    "width": 1.0,
+    "length": 2.5,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99.5": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    }
+   },
+   "flag": "only 46 tracks (< 50): cautious defaults"
+  },
+  "Pedestrian": {
+   "type_names": [
+    "Pedestrian"
+   ],
+   "spot_class": "Pedestrian",
+   "source": "data",
+   "n_tracks": 42,
+   "n_samples": 10637,
+   "tracks_per_site": {
+    "DEL2": 3,
+    "DEL4": 3,
+    "DEL5": 1,
+    "NDA1": 22,
+    "NDA2": 13
+   },
+   "calibrated": false,
+   "quantiles": {
+    "95": {
+     "v": 2.82761521792845,
+     "a_lon_pos": 0.4738227731293295,
+     "a_lon_neg": 0.3934788188440755,
+     "a_lat_abs": 0.3523154520689975,
+     "a_abs": 0.5437307883940734
+    },
+    "99": {
+     "v": 3.551255754530544,
+     "a_lon_pos": 0.8605548126490071,
+     "a_lon_neg": 0.7584561926591861,
+     "a_lat_abs": 0.5756958692313737,
+     "a_abs": 0.9006760001257385
+    },
+    "99.5": {
+     "v": 3.6480244425207564,
+     "a_lon_pos": 0.9567303072905928,
+     "a_lon_neg": 0.8460600488342321,
+     "a_lat_abs": 0.6688279160352217,
+     "a_abs": 1.0209032914209852
+    }
+   },
+   "footprint": {
+    "width": 0.8333,
+    "length": 0.8333,
+    "distinct_sizes": 1
+   },
+   "spot": {
+    "95": {
+     "v_max": 3.6480244425207564,
+     "a_max": 1.0209032914209852
+    },
+    "99": {
+     "v_max": 3.6480244425207564,
+     "a_max": 1.0209032914209852
+    },
+    "99.5": {
+     "v_max": 3.6480244425207564,
+     "a_max": 1.0209032914209852
+    }
+   },
+   "flag": "only 42 tracks (< 50): cautious defaults"
+  },
+  "ERick": {
+   "type_names": [
+    "E-Rickshaw"
+   ],
+   "spot_class": "PassengerCar",
+   "source": "defaults",
+   "n_tracks": 0,
+   "n_samples": 0,
+   "tracks_per_site": {},
+   "calibrated": false,
+   "spot": {
+    "95": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99.5": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    }
+   },
+   "flag": "not in the data: cautious defaults"
+  },
+  "CRick": {
+   "type_names": [
+    "Cycle-Rickshaw"
+   ],
+   "spot_class": "Bicycle",
+   "source": "defaults",
+   "n_tracks": 0,
+   "n_samples": 0,
+   "tracks_per_site": {},
+   "calibrated": false,
+   "spot": {
+    "95": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99.5": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    }
+   },
+   "flag": "not in the data: cautious defaults"
+  },
+  "Other": {
+   "type_names": [
+    "Animal"
+   ],
+   "spot_class": null,
+   "source": "defaults",
+   "n_tracks": 0,
+   "n_samples": 0,
+   "tracks_per_site": {},
+   "calibrated": false,
+   "spot": {
+    "95": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    },
+    "99.5": {
+     "v_max": 30.0,
+     "a_max": 12.0,
+     "a_max_long": 12.0,
+     "a_min_long": -12.0
+    }
+   },
+   "flag": "not in the data: cautious defaults"
+  }
+ }
+}
