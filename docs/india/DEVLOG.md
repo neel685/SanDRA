@@ -273,3 +273,35 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
 - **Tests:** `test_calibration.py`, `test_spot_limits.py`,
   `test_coverage.py`, plus converter tests for the class sizes and the
   trimming. Suite: 40 passed, 6 failed (the 6 pre-existing).
+
+## 2026-12-01 — Phase 3: per-type SPOT in the verifier
+
+- **Decision from the Phase 2 review:** per-type SPOT uses p99 limits, lane
+  changes for every class and M3 off.
+- **Hook:** `verify_sonia` gets one branch (`if spot_per_type`) at its top;
+  the new code is `verify_sonia_per_type` / `_predict_per_type` in
+  `reach.py` plus `sandra/india/set_based.py`. The golden-output test of
+  the original path passes.
+- **Prediction once per verifier:** the occupancy does not depend on the
+  action. Original `verify_sonia` calls SPOT for every action, and from the
+  second call on SPOT finds no trajectory left to predict (Phase 1 note).
+- **Uncertain initial states:** SPOT reads a Rectangle/Circle position and
+  an Interval velocity/orientation (`TranslatePythonTypes.cpp`). Phantoms
+  use a zone-sized rectangle and speed in [0, v_max]. In the reach scenario
+  they get a point speed (v_max / 2) and the SPOT occupancy; reach-semantic
+  accepts obstacles added after the semantic model is built.
+- **Where late vehicles appear** (scenarios sampled every 150 s, first seen
+  within 15 steps): 72–100 % within 15 m of the road start per site (NDA_1
+  lowest: ramp), the rest mid-road. The entry zone is clipped to end 0.5 m
+  behind the ego vehicle, which is observed.
+- **Relevance filter:** a disc bound, reach radius = min(v T + a T²/2,
+  max(v, v_max) T) plus half diagonals, 1 m margin. Conservative;
+  filtered obstacles keep their recorded trajectory.
+- **Open question for Phase 5 (raised with the user):** vehicles closing
+  from behind in neighbouring strips make keep/decelerate unsafe; M3 does
+  not help on a strip map because the ego "lane" is one strip.
+- **Runs:** `setbased_eval.py` 60 scenarios × 3 settings about 25 min;
+  ablations about 10 min each. Results in `RESULTS.md`, Phase 3.
+- **Tests:** `test/india/test_set_based.py` (limits, relevance filter, entry
+  zones and phantoms, classes, verifier integration, area smaller than the
+  default).
