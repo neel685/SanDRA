@@ -103,6 +103,12 @@ All notable changes to this fork are documented here. The format follows
   held-out scenarios per map and SPOT setting, with ablation options
   (`docs/india/tables/phase3_setbased*.md`); `docs/india/RESULTS.md`,
   Phase 3.
+- `sandra.rules.IndianRule`: rules R_IN1–R_IN5 for lane-less Indian traffic
+  (safe distance, lateral clearance, speed limit, overtake on the right,
+  keep left) with their source clauses of the Motor Vehicles (Driving)
+  Regulations, 2017, priority classes (safety / convenience) and
+  `relaxation_order`. The clauses are marked UNVERIFIED: only an unverified
+  copy of the regulations could be retrieved. `InterstateRule` is unchanged.
 - `tools/calibrate_clearance.py` and the `lateral_clearance` entry of
   `data/calibration/limits.json`: lateral clearance d(v, type) that car
   drivers keep to the nearest road user beside them (p5 per speed bin and
