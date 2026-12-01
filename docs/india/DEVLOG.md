@@ -116,3 +116,33 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
   - Alongside it: CPU-only torch 2.7.1, gpytorch 1.14, shap 0.48.0,
     `commonroad-clcs` 2025.2.0 and their dependencies, all hash-checked.
   - `.venv` is unchanged by this.
+
+## 2026-12-01 — Phase 0: highway-env setting 1 batch
+
+- 40 runs (10 seeds × most-likely/set-based × rules off/on), `qwen3:8b`,
+  all finished with no errors and no LLM timeouts. Results in `RESULTS.md`.
+- **Crash 1 (fixed):** the first batch died after 5 runs (00:10 IST) with
+  `X Error ... BadRROutput (RANDR)`.
+  - highway-env renders through pygame, which had opened the WSLg X
+    display; a display change (likely the screen turning off) killed the
+    process.
+  - Batches now run headless: `SDL_VIDEODRIVER=dummy` (added to
+    `deps/env.sh`) and no `DISPLAY`. Videos and frames are still produced.
+- **Monitoring bug (fixed):** the waiter used `pgrep -f`, which matched its
+  own command line, so the crash went unnoticed for about 10 h. Waiters now
+  watch the process id.
+- **Speed-up:** Ollama runs with `OLLAMA_NUM_PARALLEL=2` (systemd drop-in
+  `/etc/systemd/system/ollama.service.d/parallel.conf`).
+  - Two concurrent calls took 15.4 s against 25.8 s in sequence (1.67×);
+    VRAM use was 6.6 GB of 8 GB.
+  - The last 33 runs ran as two workers on disjoint seed sets, finishing in
+    about 2 h instead of about 4.
+  - Seeds must not be shared between workers: each run rewrites
+    `scenarios/ZAM_Sandra-<seed>_1_T-1.xml`.
+- **Rule monitoring:** in 4 recordings vehicle 24 leaves and re-enters the
+  observed area, so its trajectory has a gap and crmonitor's `World`
+  rejects it. `tools/analyze_highenv.py` now splits such vehicles into
+  contiguous pieces.
+- **The local model drives more cautiously than GPT-4o:** without rules it
+  ranks decelerate first in 33–37 % of steps. Distances are 12–28 m below
+  Table IV, while the safety and rule metrics agree.

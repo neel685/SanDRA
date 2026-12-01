@@ -31,3 +31,5 @@ All notable changes to this fork are documented here. The format follows
   all-rule compliant steps per run, distance, fail-safe share), plus top-1
   verified share and runtime, following the `experiments/` scripts, for any
   result directory and model, using the current crmonitor API.
+- `docs/india/RESULTS.md` with the Phase 0 reproduction of Table IV,
+  setting 1, and the per-run values in `docs/india/results/`.
