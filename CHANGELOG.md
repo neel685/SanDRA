@@ -11,6 +11,13 @@ All notable changes to this fork are documented here. The format follows
 - `ollama` client requirement raised from `~0.4.7` to `>=0.5,<0.7`, the
   first versions that accept the `think` argument.
 
+### Fixed
+- IIT Delhi conversion drops 7 samples (0.7 s) at both ends of every track
+  piece (`--trim`). There the smoothing is least reliable and the tracker's
+  box is cut at the edge of the camera view, which appeared as braking of up
+  to 11 m/s² just before vehicles left the view. The calibration uses the
+  same trimming.
+
 ### Added
 - Git-ignore rules for datasets (`data/`), model weights and local settings;
   `data/calibration/limits.json` (aggregate statistics, no raw data) is

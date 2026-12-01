@@ -14,6 +14,9 @@ Processing of one carriageway, in order:
    (default window 15 samples = 1.5 s at 10 Hz, cubic). Speed, heading and
    tangential/lateral acceleration are derivatives of the smoothed
    positions; the heading is held while the speed is below ``v_stop``.
+   The first and last ``trim`` samples (default 7 = 0.7 s) of each piece
+   are dropped: there the fit is least reliable and the tracker's box is cut
+   at the edge of the camera view, which looks like hard braking.
 5. ``estimate_road``: road edges from the footprint edges (0.1 % / 99.9 %
    quantiles); the frame is shifted so the right edge is y = 0.
 6. ``CarriagewayData.scenario``: for a start time t0, resample every piece on
@@ -230,17 +233,25 @@ def smooth_track(
     }
 
 
-def smooth_pieces(pieces: pd.DataFrame, window: int = 15, polyorder: int = 3, v_stop: float = 0.5) -> pd.DataFrame:
-    """Apply ``smooth_track`` to every piece; pieces too short to smooth are dropped."""
+def smooth_pieces(
+    pieces: pd.DataFrame, window: int = 15, polyorder: int = 3, v_stop: float = 0.5, trim: int = 0
+) -> pd.DataFrame:
+    """Apply ``smooth_track`` to every piece, then drop ``trim`` samples at both ends.
+
+    The ends are dropped because the Savitzky–Golay fit is least reliable there
+    and the tracker's box is cut where a vehicle enters or leaves the camera
+    view, which shows up as hard braking. Pieces too short are dropped."""
     parts = []
     for _, g in pieces.groupby("piece", sort=True):
+        if len(g) < 2 * trim + 5:
+            continue
         result = smooth_track(g["time"].to_numpy(), g["x"].to_numpy(), g["y"].to_numpy(), window, polyorder, v_stop)
         if result is None:
             continue
         part = g[["piece", "track_id", "type", "w", "l", "time"]].copy()
         for key, values in result.items():
             part[key] = values
-        parts.append(part)
+        parts.append(part.iloc[trim:len(part) - trim] if trim else part)
     if not parts:
         raise ValueError("no piece is long enough to smooth")
     return pd.concat(parts, ignore_index=True)
@@ -321,12 +332,13 @@ class CarriagewayData:
         window: int = 15,
         polyorder: int = 3,
         v_stop: float = 0.5,
+        trim: int = 7,
     ) -> "CarriagewayData":
         df = assign_dimensions(df, class_map)
         pieces = split_pieces(df, y_band)
         angle = estimate_axis(pieces, direction)
         pieces["x"], pieces["y"] = rotate(pieces["x"].to_numpy(), pieces["y"].to_numpy(), angle)
-        tracks = smooth_pieces(pieces, window, polyorder, v_stop)  # heading is relative to the road axis
+        tracks = smooth_pieces(pieces, window, polyorder, v_stop, trim)  # heading is relative to the road axis
         estimate = estimate_road(tracks)
         y_right, width = estimate.y_right, estimate.width
         if road_width is not None:  # keep the estimated centre line
@@ -344,7 +356,8 @@ class CarriagewayData:
             offset=(estimate.x_min, y_right),
             straightness=estimate.straightness,
             nominal_width=nominal_width,
-            smoothing={"method": "savgol", "window": window, "polyorder": polyorder, "v_stop": v_stop},
+            smoothing={"method": "savgol", "window": window, "polyorder": polyorder, "v_stop": v_stop,
+                       "trim_samples": trim},
         )
 
     # ------------------------------------------------------------------ #

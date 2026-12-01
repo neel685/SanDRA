@@ -35,7 +35,7 @@ def carriageway(class_map):
 def written(carriageway, class_map, tmp_path_factory):
     """Strip-map scenario with the car (track 1) as ego, written and read back."""
     ego = int(carriageway.pieces.index[carriageway.pieces["track_id"] == 1][0])
-    scenario, problems, meta = carriageway.scenario(0.0, ego, class_map, dt=0.2, steps=45, goal_step=30)
+    scenario, problems, meta = carriageway.scenario(1.0, ego, class_map, dt=0.2, steps=45, goal_step=30)  # after the trimmed 0.7 s
     directory = tmp_path_factory.mktemp("scenarios")
     path = str(directory / (meta["scenario_id"] + ".xml"))
     CommonRoadFileWriter(scenario, problems, author="test", affiliation="", source="synthetic", tags=set()).write_to_file(
@@ -112,8 +112,8 @@ def test_carriageway_is_aligned_with_travel_in_plus_x(carriageway):
 
 def test_scenario_is_valid_commonroad(written, carriageway):
     path, scenario, problems, meta = written
-    assert str(scenario.scenario_id) == "IND_SYN-1_1_T-1"
-    assert str(ScenarioID.from_benchmark_id(str(scenario.scenario_id), "2020a")) == "IND_SYN-1_1_T-1"
+    assert str(scenario.scenario_id) == "IND_SYN-1_1_T-11"
+    assert str(ScenarioID.from_benchmark_id(str(scenario.scenario_id), "2020a")) == "IND_SYN-1_1_T-11"
     assert scenario.dt == pytest.approx(0.2)
     assert len(scenario.dynamic_obstacles) == 3  # the ego vehicle is kept, as in the MONA scenarios
     types = sorted(o.obstacle_type.value for o in scenario.dynamic_obstacles)
@@ -179,3 +179,11 @@ def test_class_size_replaces_csv_box_for_autos(carriageway):
     assert (auto["w"], auto["l"]) == (1.3, 2.65)
     car = carriageway.pieces[carriageway.pieces["type"] == "Car"].iloc[0]
     assert (car["w"], car["l"]) == (2.0, 5.0)  # CSV box kept
+
+
+def test_track_ends_are_trimmed(carriageway):
+    # 7 samples (0.7 s at 10 Hz) are dropped at both ends of every piece
+    first = carriageway.tracks.groupby("track_id")["time"].min()
+    last = carriageway.tracks.groupby("track_id")["time"].max()
+    assert (first > 0.69).all() and (last < 12.0 - 0.69).all()
+    assert carriageway.smoothing["trim_samples"] == 7

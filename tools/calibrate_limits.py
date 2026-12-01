@@ -17,8 +17,8 @@ a_max_long = a_lon_pos, a_min_long = -a_lon_neg. SPOT has no lateral limit;
 
 Only the first ``--train-fraction`` of each recording is used, so that
 ``tools/coverage_test.py`` can test the limits on the rest. The first and last
-``--trim`` samples of every track piece are dropped (Savitzky–Golay is least
-reliable at the ends), and pieces shorter than ``--min-duration`` are skipped.
+``--trim`` samples of every track piece are dropped as in the converter, and
+pieces shorter than ``--min-duration`` (after trimming) are skipped.
 
 A class with fewer than ``--min-tracks`` tracks is flagged
 (``calibrated: false``) and gets cautious defaults: the shared limits of
@@ -60,12 +60,11 @@ def site_samples(site, spec, args, class_map):
     parts = []
     for carriageway, cw in spec["carriageways"].items():
         data = CarriagewayData.from_dataframe(df, site, carriageway, cw["direction"], tuple(cw["y_band"]),
-                                              class_map, window=args.smooth_window, polyorder=args.polyorder)
-        tracks = data.tracks
-        position = tracks.groupby("piece").cumcount()
+                                              class_map, window=args.smooth_window, polyorder=args.polyorder,
+                                              trim=args.trim)
+        tracks = data.tracks  # already trimmed at both ends of every piece
         length = tracks.groupby("piece")["piece"].transform("size")
-        keep = (position >= args.trim) & (position < length - args.trim)
-        keep &= length * 0.1 >= args.min_duration
+        keep = length * 0.1 >= args.min_duration
         keep &= tracks["time"] < t_split
         part = tracks.loc[keep, ["track_id", "type", "w", "l", "v", "a_lon", "a_lat"]].copy()
         part["site"] = site

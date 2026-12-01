@@ -69,6 +69,7 @@ def parse_args(argv=None):
     parser.add_argument("--max-scenarios", type=int, default=None, help="per carriageway")
     parser.add_argument("--smooth-window", type=int, default=15, help="Savitzky-Golay window [samples]")
     parser.add_argument("--polyorder", type=int, default=3)
+    parser.add_argument("--trim", type=int, default=7, help="samples dropped at both ends of each track piece")
     parser.add_argument("--road-width", type=float, default=None, help="override the estimated width [m]")
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args(argv)
@@ -140,7 +141,7 @@ def main(argv=None):
             data = CarriagewayData.from_dataframe(
                 df, site, carriageway, cw["direction"], tuple(cw["y_band"]), class_map,
                 road_width=args.road_width or cw.get("road_width"), nominal_width=cw.get("nominal"),
-                window=args.smooth_window, polyorder=args.polyorder,
+                window=args.smooth_window, polyorder=args.polyorder, trim=args.trim,
             )
             out_dir = os.path.join(args.out, site, f"dt{args.dt:g}")
             os.makedirs(out_dir, exist_ok=True)
