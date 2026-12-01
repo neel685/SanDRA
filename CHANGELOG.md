@@ -33,3 +33,7 @@ All notable changes to this fork are documented here. The format follows
   result directory and model, using the current crmonitor API.
 - `docs/india/RESULTS.md` with the Phase 0 reproduction of Table IV,
   setting 1, and the per-run values in `docs/india/tables/`.
+- `sandra/india/road.py`: straight-road maps for lane-less traffic, a strip
+  map (N equal strips, one lanelet each, with left/right adjacency) and a
+  lane map (about 3.5 m lanes) of the same road, and the strips a footprint
+  occupies.
