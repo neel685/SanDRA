@@ -154,3 +154,79 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
 - **The local model drives more cautiously than GPT-4o:** without rules it
   ranks decelerate first in 33–37 % of steps. Distances are 12–28 m below
   Table IV, while the safety and rule metrics agree.
+
+## 2026-12-01 — Phase 1: IIT Delhi converter
+
+- **Data:** all five Zenodo releases of the IIT Delhi data downloaded with
+  their MD5 sums checked (DEL_2 495 MB, DEL_3 215 MB, DEL_4, DEL_5, NDA_1/2;
+  about 810 MB). Layout in `data/README.md`.
+- **The data differs from the plan:**
+  - 10 Hz (Δt ≈ 0.1 s), not 30 fps.
+  - Classes: Car, Motorcycle (M2W), Tuk-Tuk (M3W), Medium Vehicle (LCV),
+    Bus, Heavy Vehicle (HCV), and also **Bicycle** and **Pedestrian**
+    (2–44 and 2–39 tracks per site). The class table is in
+    `data/calibration/class_map.yaml`.
+  - Vehicle sizes are fixed per class (Data from Sky boxes), not measured:
+    e.g. car 2.0 × 5.0 m, two-wheeler and auto both 1.0 × 2.5 m, bus
+    4.0 × 12.5 m. A bus is in reality about 2.6 m wide; the auto is too
+    narrow. DEL_4/DEL_5 have no size or angle columns; the converter
+    uses the same class boxes there. `dimensions_source: class_map`
+    switches all sites to the class-map sizes.
+  - Two CSV layouts: DEL_2/DEL_3/NDA with `;`, sizes and heading;
+    DEL_4/DEL_5 with `,` and neither.
+  - Each CSV holds several roads (carriageways in both directions, service
+    roads, ramps). The carriageway is chosen with a lateral band per site in
+    `sandra/india/iitd_sites.yaml`, read off `figures/phase1_sites_raw.png`.
+  - Congestion: DEL_2 is the congested site (mean 14 km/h); DEL_3 is near
+    free flow (32 km/h). The plan's settings table (S3 = DEL_3 congested)
+    needs revising in Phase 7.
+- **Smoothing:** the CSV positions are already smooth (Savitzky–Golay
+  residual p99 under 3 cm for windows up to 1.5 s), but accelerations from
+  them have long tails (p99.9 of |a_lon| about 11 m/s² at 0.5 s windows).
+  Chosen: Savitzky–Golay, window 15 samples (1.5 s), cubic. It cuts the
+  p99.9 to 10.1 m/s², keeps p99 at 3.1 m/s² (CSV: 2.7) and changes speed by
+  at most ±0.22 m/s (p1/p99) against the CSV speed. Speed, heading and
+  accelerations are derivatives of the smoothed positions; the heading is
+  held while the speed is below 0.5 m/s. Phase 2 revisits the window for
+  the calibration.
+- **Road axis:** PCA of the positions of vehicles travelling along the
+  carriageway. The CSV x axis is within 0.6° of the road axis at every
+  site, but the rotation still matters: 0.5° over 176 m is 1.5 m sideways.
+- **Scenario names:** the plan's `IND_<site>-<seq>_T-<t>` is not a valid
+  CommonRoad benchmark ID (the configuration id is missing; CommonRoad
+  rewrites it to `ZAM_...`). Used the MONA pattern instead:
+  `IND_<site>-<carriageway>_<ego track>_T-<frame>`, with the frame counted
+  from 1 because CommonRoad prediction ids start at 1 (`T-0` is read back
+  as `T-1`).
+- **MONA conventions kept:** all obstacles from step 0; the ego vehicle
+  stays in the scenario as an obstacle (the verifier removes it); goal =
+  4 m × 3 m rectangle at the recorded state of the goal step, ±2.5 m/s,
+  ±0.2 rad.
+- **Performance:** with a vertex every 2 m the verifier took 63 s to build
+  on a 152-vehicle scenario. reach-semantic plans a route per obstacle,
+  and `Lanelet.__eq__` compares vertex arrays via their string form. A
+  vertex every 10 m (enough for a straight road) gives 22 s with identical
+  verification results.
+- **Edge margin:** an ego vehicle whose footprint touches the road edge has
+  no reachable set (reach-semantic inflates the ego by its inscribed
+  circle). Ego candidates keep 0.1 m from both edges.
+- **SPOT behaviour (pre-existing, upstream):**
+  - `verify_sonia` writes the set-based prediction into the verifier's
+    scenario, so later calls on the same verifier find no trajectory to
+    predict ("Number of predicted obstacles: 0") and reuse the first
+    call's occupancy sets. Results are consistent because the horizon is
+    the same.
+  - SPOT predicts only vehicles present at t = 0; vehicles entering later
+    keep their recorded trajectory. Highway-env never has such vehicles.
+    Phase 3 decision.
+- **Verification results:** see `RESULTS.md`, Phase 1. Default SPOT has no
+  safe action on the strip map in dense or light traffic; most-likely
+  prediction verifies every pair.
+- **NDA:** the NDA_1 band was tightened to y ≤ 59.5 m to exclude the merge
+  ramp (width estimate 18.8 → 17.2 m). NDA_1 and NDA_2 remain approximate.
+- `scipy` and `pyyaml` are used by the converter; both are installed as
+  dependencies of the CommonRoad packages, so `pyproject.toml` is unchanged.
+- **Tests:** `test/india/test_converter.py` (synthetic 3-vehicle CSV fixture
+  → valid scenario, alignment, classes, vehicles inside their strips,
+  verifier runs) and `test/india/test_strip_map.py` (adjacency, lane map,
+  occupied strips). Suite: 27 passed, 6 failed (the 6 pre-existing).
