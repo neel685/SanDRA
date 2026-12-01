@@ -70,7 +70,6 @@ from commonroad.scenario.obstacle import DynamicObstacle, ObstacleType
 from commonroad.scenario.state import CustomState
 from commonroad.scenario.trajectory import Trajectory
 from shapely.affinity import translate
-from shapely.geometry import MultiPolygon
 from shapely.geometry import Polygon as ShapelyPolygon
 from shapely.ops import unary_union
 
@@ -80,6 +79,7 @@ GHOST_ID_OFFSET = 700000  # rule ghosts: GHOST_ID_OFFSET + obstacle id (phantoms
 PASS_MARGIN = 0.5  # [m/s] a vehicle to pass is at least this much slower than the ego vehicle
 STANDSTILL = 0.5  # [m/s] below: stationary (may be passed on either side, 14(2))
 PORTION_MARGIN = 0.05  # [m] the ego vehicle's own position never violates R_IN5
+SLIVER = 1e-3  # [m] clipped parts thinner than 2 * SLIVER are dropped (the collision checker cannot buffer them)
 
 
 def is_ghost(obstacle_id: int) -> bool:
@@ -114,15 +114,22 @@ def _shapely(shape):
 
 
 def _to_commonroad(geometry):
-    """Shapely (Multi)Polygon -> commonroad Polygon / ShapeGroup; None if empty."""
+    """Polygons of a shapely geometry -> commonroad Polygon / ShapeGroup; None
+    if empty. Slivers and spikes left by a difference (thinner than
+    2 * SLIVER) are removed: reach-semantic's collision checker fails to buffer them."""
     if geometry.is_empty:
         return None
-    parts = list(geometry.geoms) if isinstance(geometry, MultiPolygon) else [geometry]
-    parts = [p for p in parts if isinstance(p, ShapelyPolygon) and p.area > 1e-6]
+
+    def polygons(g):
+        return [p for h in getattr(g, "geoms", [g]) for p in getattr(h, "geoms", [h]) if isinstance(p, ShapelyPolygon)]
+
+    # opening (shrink, grow; mitre joins keep the corners): removes slivers and spikes
+    parts = [q for p in polygons(geometry)
+             for q in polygons(p.buffer(-SLIVER, join_style=2).buffer(SLIVER, join_style=2)) if not q.is_empty]
     if not parts:
         return None
-    polygons = [Polygon(np.asarray(p.exterior.coords)[:-1]) for p in parts]
-    return polygons[0] if len(polygons) == 1 else ShapeGroup(polygons)
+    shapes = [Polygon(np.asarray(p.exterior.coords)[:-1]) for p in parts]
+    return shapes[0] if len(shapes) == 1 else ShapeGroup(shapes)
 
 
 def initial_footprint(obstacle) -> np.ndarray:

@@ -197,3 +197,17 @@ def test_rule_ghosts_under_per_type_spot(tmp_path):
         "TrajectoryPrediction"
     np.testing.assert_allclose(verifier.reach_config.scenario.obstacle_by_id(ghost).initial_state.position,
                                [47.0, 3.5])
+
+
+def test_clipped_slivers_dropped():
+    from shapely.geometry import GeometryCollection, LineString, box
+
+    from sandra.india.rules import _to_commonroad
+    # a difference leaving a 1e-6 m wide strip next to the remaining part
+    left = box(0, 0, 4, 2).difference(box(1e-6, -1, 3, 3))
+    shape = _to_commonroad(left)
+    assert shape.shapely_object.bounds[0] >= 3 - 1e-9  # only the 1 m wide part is left
+    # polygons inside a geometry collection are kept
+    mixed = GeometryCollection([box(0, 0, 1, 1), LineString([(2, 2), (3, 3)])])
+    assert _to_commonroad(mixed).shapely_object.area == 1
+    assert _to_commonroad(box(0, 0, 5, 1e-4)) is None

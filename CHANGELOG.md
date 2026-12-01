@@ -21,6 +21,11 @@ All notable changes to this fork are documented here. The format follows
   box is cut at the edge of the camera view, which appeared as braking of up
   to 11 m/s² just before vehicles left the view. The calibration uses the
   same trimming.
+- Follower responsibility no longer aborts the process: cutting followers'
+  SPOT occupancies left slivers about 1 µm wide (and polygons inside geometry
+  collections were lost), which reach-semantic's collision checker failed to
+  buffer (`std::logic_error`, process terminated). Clipped occupancies are now
+  cleaned by a 1 mm opening, and every polygon part is kept.
 
 ### Added
 - Git-ignore rules for datasets (`data/`), model weights and local settings;
