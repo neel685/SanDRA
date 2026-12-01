@@ -22,7 +22,7 @@ GPT-4o.
 All 40 runs (10 seeds × 2 predictions × rules off/on) finished without
 errors. Batch: `tools/run_highenv_batch.py`; metrics:
 `tools/analyze_highenv.py`. Per-run values are in
-[`results/phase0_setting1_runs.csv`](results/phase0_setting1_runs.csv).
+[`tables/phase0_setting1_runs.csv`](tables/phase0_setting1_runs.csv).
 
 **Closed-loop results** (step metrics are steps per run out of 30; this
 reproduction gives mean ± std over the 10 seeds; distance is over finished
@@ -119,6 +119,6 @@ python tools/run_highenv_batch.py --ollama qwen3:8b --no-think --timeout 90 \
     --settings 4:2.0 --rules off both --out outputs/highenv
 PYTHONPATH=~/BTech_Project/deps/crmonitor-site \
 python tools/analyze_highenv.py --base outputs/highenv --model qwen3:8b \
-    --csv docs/india/results/phase0_setting1_runs.csv \
-    --summary docs/india/results/phase0_setting1_summary.md
+    --csv docs/india/tables/phase0_setting1_runs.csv \
+    --summary docs/india/tables/phase0_setting1_summary.md
 ```
