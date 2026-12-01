@@ -55,6 +55,7 @@ class SanDRAConfiguration:
     spot_entry_zone: float = 15.0  # [m] unobserved zone at the road start covered by phantoms; 0 = none
     # Indian traffic rules and priority relaxation (Phase 5, C3/C4), used with use_rules_in_reach:
     rule_set: str = "interstate"  # "india": R_IN1-R_IN5 (sandra.rules.IndianRule) instead of R_G1-R_G3
+    rule_priority: bool = False  # drop rules (convenience first) until a candidate verifies; never collisions
     follower_responsible: bool = False  # vehicles fully behind the ego must avoid it within its strips
     india_speed_limit: float = 50.0 / 3.6  # [m/s] R_IN3; no signed limits in the converted scenarios
     india_left_portion: float = 0.5  # R_IN5: left share of the carriageway that counts as "left"

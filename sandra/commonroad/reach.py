@@ -35,7 +35,7 @@ from sandra.config import (
 from sandra.utility.general import extract_ego_vehicle
 from sandra.utility.road_network import EgoLaneNetwork, EgoStripNetwork, Lane
 from sandra.verifier import ActionLTL, VerifierBase, VerificationStatus
-from sandra.rules import INDIAN_RULES, IndianRule, InterstateRule
+from sandra.rules import INDIAN_RULES, IndianRule, InterstateRule, relaxation_order
 
 from commonroad_spot.spot_interface import SPOTInterface
 
@@ -600,6 +600,32 @@ class ReachVerifier(VerifierBase):
             self.india_rules.clip_followers(self.reach_config.scenario, self.scenario.lanelet_network,
                                             self.sandra_config.h + 1, phantom_ids)
         return self.india_rules.followers_clipped
+
+    def verify_with_priority(self, candidates: list, rules: list = None) -> dict:
+        """Rule priority relaxation (rule_priority): verify all candidates with
+        all rules; while none is safe, drop the next rule of
+        sandra.rules.relaxation_order and verify again. Collision freedom is
+        not a rule and is never dropped. Returns the statuses per candidate,
+        the rules that were active for them and the drop log."""
+        rules = list(self.default_rules() if rules is None else rules)
+        active, log = list(rules), []
+        order = relaxation_order(rules)
+        while True:
+            statuses = []
+            for candidate in candidates:
+                try:
+                    statuses.append(self.verify(list(candidate), rules=active))
+                except Exception:  # action not available here (as the decider's loop)
+                    statuses.append(VerificationStatus.UNSAFE)
+            safe = [i for i, status in enumerate(statuses) if status == VerificationStatus.SAFE]
+            log.append({"active": [r.name for r in active], "safe": safe})
+            if safe or not active:
+                break
+            dropped = next(r for r in order if r in active)
+            active.remove(dropped)
+            log[-1]["dropped_next"] = dropped.name
+        return {"statuses": statuses, "active": active,
+                "dropped": [r.name for r in rules if r not in active], "log": log}
 
     def extract_corridor(self):
         # todo: goal shape?

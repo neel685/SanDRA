@@ -128,6 +128,13 @@ All notable changes to this fork are documented here. The format follows
   responsible for not hitting it (17(1), 14(1)). Their predicted occupancy
   is cut out of the band of the ego vehicle's current strips; moving into
   their possible positions stays unsafe.
+- Rule priority relaxation behind `SanDRAConfiguration.rule_priority`
+  (default off): `ReachVerifier.verify_with_priority` verifies all
+  candidates with all rules and, while none is safe, drops the next rule of
+  `relaxation_order` (convenience first, then safety in reverse order);
+  collision freedom is never dropped. The log records the rules active at
+  each step and the rule dropped next. The decider uses it for its ranking
+  and records the dropped rules (`dropped-rules`).
 - `tools/calibrate_clearance.py` and the `lateral_clearance` entry of
   `data/calibration/limits.json`: lateral clearance d(v, type) that car
   drivers keep to the nearest road user beside them (p5 per speed bin and

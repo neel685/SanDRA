@@ -1,5 +1,5 @@
-"""Tests of the Indian rules R_IN1-R_IN5 and follower responsibility (Phase 5, C3) on synthetic
-strip-map scenarios."""
+"""Tests of the Indian rules R_IN1-R_IN5, follower responsibility and rule
+priority relaxation (Phase 5, C3/C4) on synthetic strip-map scenarios."""
 
 import contextlib
 import io
@@ -80,7 +80,7 @@ def test_rule_table_and_relaxation_order():
 
 def test_defaults_keep_the_original_rules():
     config = SanDRAConfiguration()
-    assert config.rule_set == "interstate" and not config.follower_responsible
+    assert config.rule_set == "interstate" and not config.rule_priority and not config.follower_responsible
     assert is_ghost(GHOST_ID_OFFSET + 1005) and not is_ghost(1005) and not is_ghost(900000)
 
 
@@ -155,6 +155,22 @@ def test_rin5_keep_left(tmp_path):
     path = _write(tmp_path, (40.0, 6.0, 8.0), [])
     verifier, _ = _verifier(path, _config())
     assert verifier.india_rules.targets.right_strips == [1, 2, 3, 4]
+
+
+def test_rule_priority_drops_convenience_rules_first(tmp_path):
+    path = _write(tmp_path, (40.0, 5.0, 10.0), [(1001, 50.0, 1.0, 4.0, ObstacleType.CAR, 5.0, 2.0)])
+    verifier, _ = _verifier(path, _config(rule_priority=True))
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = verifier.verify_with_priority([[L.KEEP, S.KEEP_STRIPS]])
+    assert result["statuses"] == [VerificationStatus.SAFE]
+    assert result["dropped"] == ["RIN_4", "RIN_5"]  # R_IN5 dropped first, then R_IN4
+    assert [step.get("dropped_next") for step in result["log"]] == ["RIN_5", "RIN_4", None]
+    # collision freedom is never dropped: a candidate that collides stays unsafe
+    path = _write(tmp_path, (40.0, 3.5, 10.0), [(1001, 46.0, 3.5, 0.0, ObstacleType.CAR, 5.0, 2.0)])
+    verifier, _ = _verifier(path, _config(rule_priority=True))
+    with contextlib.redirect_stdout(io.StringIO()):
+        result = verifier.verify_with_priority([[L.KEEP, S.KEEP_STRIPS]])
+    assert result["statuses"] == [VerificationStatus.UNSAFE] and result["active"] == []
 
 
 def test_follower_responsibility_with_per_type_spot(tmp_path):

@@ -120,11 +120,20 @@ class Decider:
             new_row[f"Lateral{i + 1}"] = lateral.value
             new_row[f"Longitudinal{i + 1}"] = longitudinal.value
 
+        statuses = None
+        if self.config.rule_priority and isinstance(self.verifier, ReachVerifier):
+            # rule priority relaxation (Phase 5, C4): drop rules until a candidate verifies
+            result = self.verifier.verify_with_priority([list(action) for action in ranking])
+            statuses = result["statuses"]
+            new_row["dropped-rules"] = ";".join(result["dropped"])
         for i, action in enumerate(ranking):
-            try:
-                status = self.verifier.verify(list(action))
-            except Exception as _:
-                continue
+            if statuses is not None:
+                status = statuses[i]
+            else:
+                try:
+                    status = self.verifier.verify(list(action))
+                except Exception as _:
+                    continue
             if status == VerificationStatus.SAFE:
                 print(f"Successfully verified {action}.")
                 new_row["verified-id"] = i
