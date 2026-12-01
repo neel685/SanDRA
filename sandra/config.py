@@ -43,6 +43,10 @@ class SanDRAConfiguration:
     visualize_reach: bool = False
 
     # Lane-less India extension. The defaults keep original SanDRA unchanged.
+    # Strip-based actions (Phase 4, C1):
+    use_strips: bool = False  # strip map with KEEP_STRIPS / SHIFT_LEFT|RIGHT_k / ENTER_GAP
+    strip_width: float = 1.0  # [m], width of the strips of converted scenarios
+    max_shift_k: int = 2  # largest k of SHIFT_LEFT_k / SHIFT_RIGHT_k (at most 3)
     # Per-type set-based prediction (Phase 3, C2), used with use_sonia = True:
     spot_per_type: bool = False  # calibrated limits per vehicle class instead of one shared setting
     limits_file: str = "data/calibration/limits.json"  # relative to the project root, or absolute

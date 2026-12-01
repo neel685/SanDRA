@@ -26,14 +26,14 @@ from crpred.basic_models.constant_velocity_predictor import (
 )
 from crpred.utility.config import PredictorParams
 
-from sandra.actions import LongitudinalAction, LateralAction
+from sandra.actions import LongitudinalAction, LateralAction, StripLateralAction
 from sandra.config import (
     SanDRAConfiguration,
     COMMONROAD_REACH_SEMANTIC_ROOT,
     PROJECT_ROOT,
 )
 from sandra.utility.general import extract_ego_vehicle
-from sandra.utility.road_network import EgoLaneNetwork, Lane
+from sandra.utility.road_network import EgoLaneNetwork, EgoStripNetwork, Lane
 from sandra.verifier import ActionLTL, VerifierBase, VerificationStatus
 from sandra.rules import InterstateRule
 
@@ -52,6 +52,7 @@ class ReachVerifier(VerifierBase):
         verbose: bool = True,
         scenario_folder: str = None,
         highenv: bool = False,
+        ego_strip_network: "EgoStripNetwork" = None,
     ):
 
         # basic elements
@@ -61,6 +62,7 @@ class ReachVerifier(VerifierBase):
         self.initial_state = planning_problem.initial_state
         self.sandra_config = sandra_config
         self.ego_lane_network = ego_lane_network
+        self.ego_strip_network = ego_strip_network  # strip actions (use_strips)
 
         # reachability analysis configurations
         self.reach_config: Optional[SemanticConfiguration] = (
@@ -236,6 +238,15 @@ class ReachVerifier(VerifierBase):
             clause = self._format_lane_clause([self.ego_lane_network.lane])
             return ActionLTL.from_action(action).replace("InCurrentLane", clause)
 
+        elif isinstance(action, StripLateralAction):
+            if self.ego_strip_network is None:
+                raise AssertionError(f"Strip action {action} needs an ego strip network")
+            strip_ids = self.ego_strip_network.strips_for(action)
+            if not strip_ids:
+                raise AssertionError(f"Strip action {action} is not available here")
+            placeholder = ActionLTL[action.name].value.split("(")[1].rstrip(")")
+            return ActionLTL.from_action(action).replace(placeholder, self._format_lanelet_clause(strip_ids))
+
         elif action is None:
             return "LTL true"
         else:
@@ -301,6 +312,11 @@ class ReachVerifier(VerifierBase):
             return ""
         else:
             raise NotImplementedError(f"The rule {traffic_rule} is not supported.")
+
+    @staticmethod
+    def _format_lanelet_clause(lanelet_ids: List[int]) -> str:
+        """Disjunctive clause over lanelet IDs (strip sets)."""
+        return " | ".join(f"InLanelet_{lid}" for lid in lanelet_ids)
 
     def _format_lane_clause(self, lanes: List[Lane]) -> str:
         """

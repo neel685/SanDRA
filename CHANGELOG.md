@@ -88,6 +88,13 @@ All notable changes to this fork are documented here. The format follows
   are allowed and SPOT's M3 is off; only obstacles that can reach the ego
   vehicle within the horizon are predicted; phantoms cover the unobserved
   road start for vehicles that appear later (`sandra/india/set_based.py`).
+- Strip actions (`StripLateralAction`: KEEP_STRIPS, SHIFT_LEFT_k /
+  SHIFT_RIGHT_k, ENTER_GAP) with LTLf templates in `ActionLTL`,
+  `EgoStripNetwork` (occupied strips, shifted sets, free gaps) and their
+  translation to InLanelet disjunctions in `ReachVerifier.parse_action`;
+  options `use_strips`, `strip_width`, `max_shift_k` (defaults: lane
+  actions as before); `sandra/india/pipeline.py` builds the pipeline with
+  the strip network.
 - `tools/setbased_eval.py`: set-based verification of all action pairs on
   held-out scenarios per map and SPOT setting, with ablation options
   (`docs/india/tables/phase3_setbased*.md`); `docs/india/RESULTS.md`,
