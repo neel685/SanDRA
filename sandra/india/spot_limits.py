@@ -14,7 +14,9 @@ SPOT has no separate lateral-acceleration limit: a_max bounds the total
 acceleration, so the lateral spread grows with a_max.
 """
 
+import contextlib
 import json
+import logging
 from typing import Dict, Iterable, Optional
 
 SANDRA_OTHER_A_MAX = 12.0  # ReachVerifier._other_a_max
@@ -74,15 +76,47 @@ def per_type_update(
         if obstacle_id in pedestrians:
             update["Pedestrian"][int(obstacle_id)] = {"v_max": float(spot["v_max"]), "a_max": float(spot["a_max"])}
             continue
-        update["Vehicle"][int(obstacle_id)] = {
-            "v_max": float(spot["v_max"]),
-            "a_max": float(spot["a_max"]),
-            "a_max_long": float(spot.get("a_max_long", spot["a_max"])),
-            "a_min_long": float(spot.get("a_min_long", -spot["a_max"])),
-            "compute_occ_m1": True,
-            "compute_occ_m2": True,
-            "compute_occ_m3": bool(safe_distance),
-            "onlyInLane": False,
-            "constr_no_lane_change": code not in relaxed,
-        }
+        update["Vehicle"][int(obstacle_id)] = vehicle_entry(spot, code in relaxed, safe_distance)
     return {key: value for key, value in update.items() if value}
+
+
+def vehicle_entry(spot: dict, lane_change: bool, safe_distance: bool) -> dict:
+    """SPOT properties of one vehicle from its limits."""
+    return {
+        "v_max": float(spot["v_max"]),
+        "a_max": float(spot["a_max"]),
+        "a_max_long": float(spot.get("a_max_long", spot["a_max"])),
+        "a_min_long": float(spot.get("a_min_long", -spot["a_max"])),
+        "compute_occ_m1": True,
+        "compute_occ_m2": True,
+        "compute_occ_m3": bool(safe_distance),
+        "onlyInLane": False,
+        "constr_no_lane_change": not lane_change,
+    }
+
+
+class _WarningCatcher(logging.Handler):
+    def __init__(self):
+        super().__init__(logging.WARNING)
+        self.messages = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
+
+
+@contextlib.contextmanager
+def fail_on_rejected_update():
+    """Raise if SPOT rejects an update map inside the block.
+
+    SPOT only logs a warning when an update fails, and then predicts with
+    its default properties."""
+    catcher = _WarningCatcher()
+    logger = logging.getLogger("commonroad_spot.spot_interface")
+    logger.addHandler(catcher)
+    try:
+        yield
+    finally:
+        logger.removeHandler(catcher)
+    failed = [m for m in catcher.messages if "could not update" in m]
+    if failed:
+        raise RuntimeError(f"SPOT rejected the update map: {failed[0]}")

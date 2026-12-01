@@ -37,7 +37,6 @@ import copy
 import glob
 import io
 import json
-import logging
 import os
 import time
 import warnings
@@ -53,18 +52,9 @@ from commonroad.scenario.obstacle import ObstacleType
 from commonroad_spot.spot_interface import SPOTInterface
 
 from sandra.config import PROJECT_ROOT
-from sandra.india.spot_limits import load_limits, per_type_update, sandra_default_update
+from sandra.india.spot_limits import fail_on_rejected_update, load_limits, per_type_update, sandra_default_update
 
 CONFIGS = ("default", "default_lc", "per_type", "per_type_lc", "per_type_free")
-
-
-class _WarningCatcher(logging.Handler):
-    def __init__(self):
-        super().__init__(logging.WARNING)
-        self.messages = []
-
-    def emit(self, record):
-        self.messages.append(record.getMessage())
 
 
 def update_map(config, limits, classes, pedestrians, level):
@@ -91,10 +81,7 @@ def to_shapely(shape):
 
 def predict(scenario, problem, update, horizon):
     """SPOT occupancy per obstacle id and step; raises if the update map is rejected."""
-    catcher = _WarningCatcher()
-    logger = logging.getLogger("commonroad_spot.spot_interface")
-    logger.addHandler(catcher)
-    try:
+    with fail_on_rejected_update():
         with contextlib.redirect_stdout(io.StringIO()):
             spot = SPOTInterface(scenario=scenario, planning_problem=problem)
             start = time.perf_counter()
@@ -103,11 +90,6 @@ def predict(scenario, problem, update, horizon):
             seconds = time.perf_counter() - start
             result = spot.postprocess_results(step, prediction, increment=1e-2)
             spot.update_scenario_with_results(result, scenario_to_update=scenario)
-    finally:
-        logger.removeHandler(catcher)
-    failed = [m for m in catcher.messages if "could not update" in m]
-    if failed:
-        raise RuntimeError(f"SPOT rejected the update map: {failed[0]}")
     return seconds
 
 
