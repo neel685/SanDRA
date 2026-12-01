@@ -128,3 +128,19 @@ def test_strip_actions_verify_on_converted_scenario(tmp_path):
     assert verifier.verify([LongitudinalAction.KEEP, LateralAction.FOLLOW_LANE]) == VerificationStatus.SAFE
     # without use_strips no strip network is built
     assert build_pipeline(path, SanDRAConfiguration())[2] is None
+
+
+def test_strip_regions_have_no_holes():
+    """An ego vehicle whose reference point lay in a region hole verifies again."""
+    from sandra.india.pipeline import build_pipeline
+
+    path = os.path.join(PROJECT_ROOT, "data", "scenarios", "india", "DEL4", "dt0.2", "strips-1",
+                        "IND_DEL4-1_5486_T-34608.xml")
+    if not os.path.exists(path):
+        pytest.skip("converted IIT Delhi scenarios not available")
+    config = SanDRAConfiguration()
+    config.use_strips = True
+    _, verifier, net = build_pipeline(path, config)
+    assert verifier.reach_config.semantic_model.buffer_polygon == 0.0
+    assert verifier.verify([LongitudinalAction.DECELERATE, S.KEEP_STRIPS]).value == "safe"
+    assert SanDRAConfiguration().use_strips is False  # original regions otherwise

@@ -114,6 +114,12 @@ class ReachVerifier(VerifierBase):
             self.reach_config.vehicle.ego.width = sandra_config.width
 
         # initialize semantic model and traffic rule interface
+        if self.sandra_config.use_strips:
+            # reach-semantic shrinks every lanelet region by 5 cm so that they do not
+            # overlap; on 1 m strips the regions are 0.5-1 m wide and the 10 cm holes
+            # between them can contain the ego vehicle's initial position, which then
+            # lies in no lanelet and fails every lateral formula
+            self.reach_config.semantic_model.buffer_polygon = 0.0
         self.semantic_model = SemanticModel(self.reach_config)
         rule_interface = TrafficRuleInterface(self.reach_config, self.semantic_model)
         self.reach_interface = SemanticReachableSetInterface(

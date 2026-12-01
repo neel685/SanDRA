@@ -12,6 +12,10 @@ All notable changes to this fork are documented here. The format follows
   first versions that accept the `think` argument.
 
 ### Fixed
+- With `use_strips`, reach-semantic's lanelet regions are no longer shrunk
+  by 5 cm (`buffer_polygon = 0`): on 1 m strips the 10 cm holes between
+  regions could hold the ego vehicle's initial position, which then lay in
+  no lanelet and failed every lateral formula (5 % of held-out scenarios).
 - IIT Delhi conversion drops 7 samples (0.7 s) at both ends of every track
   piece (`--trim`). There the smoothing is least reliable and the tracker's
   box is cut at the edge of the camera view, which appeared as braking of up
