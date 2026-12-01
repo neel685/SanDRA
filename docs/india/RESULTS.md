@@ -278,3 +278,72 @@ users, 13,898 steps; full tables in
 **Consequence for Phase 3:** per-type SPOT uses the p99 limits with M3 off
 and lane changes allowed for every class, not lane changes for
 two-wheelers and autos only as planned.
+
+## Phase 3 — per-type SPOT in the verifier (C2, part 2)
+
+**Implementation** (`spot_per_type = True`, with `use_sonia = True`; all
+defaults keep the original path, checked by the golden-output test):
+- each obstacle gets its class's p99 limits from `limits.json` (autos via
+  the scenario's side table), lane changes allowed, SPOT's M3 off — the
+  setting chosen from the Phase 2 coverage test;
+- only obstacles whose bounded reachable disc (speed and acceleration
+  limits over the horizon, plus half diagonals) can meet the ego
+  vehicle's are passed to SPOT; the others keep their recorded trajectory;
+- vehicles appearing after t = 0: the first 15 m of every entry lanelet are
+  unobserved (the tracker starts late and 0.7 s are trimmed); one phantom
+  per lanelet covers that zone with speed in [0, 16.4 m/s] and the most
+  permissive calibrated limits (a_max 5.6 m/s²). Late vehicles first seen
+  inside a zone are replaced by the phantoms; those first seen elsewhere
+  (late tracking, ramps) keep their recorded trajectory;
+- SPOT supports v_max, a_max, a_max_long, a_min_long, v_s, speedingFactor,
+  onlyInLane, constr_no_lane_change, constr_no_backward and
+  compute_occ_m1/m2/m3 per obstacle. **SPOT has no separate lateral
+  acceleration limit**: a_max bounds the total acceleration, so the
+  lateral spread grows with the longitudinal limit (the two-wheelers'
+  lateral p99 is 0.82 m/s², their total p99 1.86 m/s²). SPOT's C++ is not
+  modified.
+
+**Evaluation** (`tools/setbased_eval.py`; 60 held-out scenarios, 10 per
+site; all 9 lane-action pairs of original SanDRA verified with set-based
+prediction, h = 8; "not frozen" = at least one safe pair; tables
+[`tables/phase3_setbased.md`](tables/phase3_setbased.md) and
+`tables/phase3_setbased_*.md`):
+
+| Map | SPOT setting | Not frozen | Mean safe pairs | Predicted / filtered obstacles | Build | Verification per pair |
+|---|---|---|---|---|---|---|
+| lanes (E0) | original SanDRA | 80.0 % | 3.8 | all / 0 | 0.9 s | 0.03 s |
+| strips | original SanDRA | 43.3 % | 2.9 | all / 0 | 3.2 s | 0.04 s |
+| strips | **per-type (strict)** | **63.3 %** | 4.3 | 17.8 / 10.1 (incl. 12.3 phantoms) | 3.2 s | 0.05 s |
+| lanes | per-type (strict) | 70.0 % | 4.2 | 11.7 / 7.6 | 0.8 s | 0.02 s |
+
+Ablation of the per-type setting (strip map / lane map, not frozen):
+
+| M3 (others keep a safe distance to the ego) | Entry phantoms | Strips | Lanes | Coverage (Phase 2, strips) |
+|---|---|---|---|---|
+| off | yes (default) | 63.3 % | 70.0 % | 99.7 % (+ phantoms) |
+| on | yes | 65.0 % | – | |
+| off | no | 73.3 % | – | 99.7 % |
+| on | no | 75.0 % | 98.3 % | 97.3 % |
+
+- **Per-type SPOT reduces freezing on the strip map** from 43 % to 63 %
+  not-frozen scenarios, with 50 % more safe pairs, at equal runtime.
+- **The relevance filter** passes 18 of 28 obstacles (incl. phantoms) to
+  SPOT on average; SPOT then takes 0.01–0.2 s.
+- **The strip map is still more often frozen than the lane map** with the
+  same prediction. With original SanDRA's lane actions, "follow lane" on
+  the strip map means staying in one 1 m strip, against a 3.5 m lane on
+  the lane map; Phase 4's strip actions address this.
+- **Soundness costs liveness.** The strict setting (M3 off, phantoms) is
+  the one whose assumptions the data supports. M3 assumes that other
+  vehicles keep a safe distance to the ego vehicle, which cutting-in
+  vehicles violate (Phase 2); without phantoms, vehicles that appear later
+  follow their recorded future, which the verifier could not know.
+  Dropping both gives 75 % (strips) and 98 % (lanes) not frozen, but with
+  2.7 % of footprints outside the prediction and future knowledge.
+- **Vehicles closing from behind** freeze many scenarios: with M3 off a
+  faster vehicle behind, in a neighbouring strip, can reach the ego vehicle
+  within its limits unless the ego accelerates (example: IND_DEL2-1_13175_T-27008,
+  only "accelerate" is safe). Whether the ego should be responsible for
+  such vehicles is a rule question for Phase 5.
+- **Still frozen:** dense DEL2 (30 % not frozen under every strict
+  setting).

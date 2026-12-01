@@ -88,3 +88,7 @@ All notable changes to this fork are documented here. The format follows
   are allowed and SPOT's M3 is off; only obstacles that can reach the ego
   vehicle within the horizon are predicted; phantoms cover the unobserved
   road start for vehicles that appear later (`sandra/india/set_based.py`).
+- `tools/setbased_eval.py`: set-based verification of all action pairs on
+  held-out scenarios per map and SPOT setting, with ablation options
+  (`docs/india/tables/phase3_setbased*.md`); `docs/india/RESULTS.md`,
+  Phase 3.
