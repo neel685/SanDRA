@@ -13,6 +13,11 @@ Differences from those scripts (see docs/india/DEVLOG.md):
   * Rule monitoring uses the current crmonitor API
     (``OfflineRuleEvaluator.create_for_rule(rule, dt).evaluate(world, ego_id)``);
     the scripts use the removed ``RuleEvaluator.create_from_config``.
+  * The recorder only stores vehicles while SanDRA observes them, so a
+    vehicle that leaves and re-enters the observed area has a gap in its
+    trajectory, which crmonitor rejects. Before rule monitoring such a
+    vehicle is split into contiguous pieces, each a separate vehicle with
+    a new id; no state is added or removed.
   * ``evaluation.csv`` ends with a non-numeric "Travelled" row; it is dropped
     before ``iteration-id`` and ``verified-id`` are read as integers (the
     original keeps the column as strings and compares with ``str(idx)``,
@@ -35,6 +40,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from commonroad.common.file_reader import CommonRoadFileReader
+from commonroad.prediction.prediction import TrajectoryPrediction
+from commonroad.scenario.obstacle import DynamicObstacle
+from commonroad.scenario.state import InitialState
+from commonroad.scenario.trajectory import Trajectory
 
 from sandra.utility.general import extract_ego_vehicle
 
@@ -66,8 +75,50 @@ def result_folders(base, seed, name):
     return found
 
 
+def split_discontinuous_obstacles(scenario):
+    """Split obstacles whose recorded states have time gaps into contiguous pieces.
+
+    Returns the number of extra obstacles created."""
+    created = 0
+    next_id = max(o.obstacle_id for o in scenario.obstacles) + 1
+    for obstacle in list(scenario.dynamic_obstacles):
+        if obstacle.prediction is None:
+            continue
+        states = [obstacle.initial_state] + list(obstacle.prediction.trajectory.state_list)
+        pieces = [[states[0]]]
+        for state in states[1:]:
+            if state.time_step == pieces[-1][-1].time_step + 1:
+                pieces[-1].append(state)
+            else:
+                pieces.append([state])
+        if len(pieces) == 1:
+            continue
+        scenario.remove_obstacle(obstacle)
+        for index, piece in enumerate(pieces):
+            prediction = None
+            if len(piece) > 1:
+                trajectory = Trajectory(piece[1].time_step, piece[1:])
+                prediction = TrajectoryPrediction(trajectory, obstacle.obstacle_shape)
+            obstacle_id = obstacle.obstacle_id if index == 0 else next_id
+            if index:
+                next_id += 1
+                created += 1
+            first = piece[0]
+            if not isinstance(first, InitialState):  # same values, required type
+                first = InitialState(
+                    time_step=first.time_step, position=first.position,
+                    orientation=first.orientation, velocity=first.velocity,
+                    acceleration=getattr(first, "acceleration", 0.0) or 0.0,
+                    yaw_rate=0.0, slip_angle=0.0,
+                )
+            scenario.add_objects(DynamicObstacle(
+                obstacle_id, obstacle.obstacle_type, obstacle.obstacle_shape, first, prediction))
+    return created
+
+
 def rule_compliance(scenario, ego_id, evaluation):
     """Compliant-step arrays per rule, as in highwayenv_analysis_xml_rule.py."""
+    split_discontinuous_obstacles(scenario)
     world = World.create_from_scenario(scenario)
     verified = {}
     if evaluation is not None:
