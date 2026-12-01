@@ -230,3 +230,46 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
   → valid scenario, alignment, classes, vehicles inside their strips,
   verifier runs) and `test/india/test_strip_map.py` (adjacency, lane map,
   occupied strips). Suite: 27 passed, 6 failed (the 6 pre-existing).
+
+## 2026-12-01 — Phase 2: calibration and coverage
+
+- **Phase 1 review decisions applied:** vehicles entering after t = 0 get a
+  cautious occupancy (Phase 3); autos and buses use real footprints
+  (`use_class_size` in `class_map.yaml`).
+- **SPOT API** (read in `deps/spot-sonia/src`): `updateProperties` takes
+  `{class: {id: {property: value}}}`, with class one of Vehicle (all
+  vehicle classes), PassengerCar, Motorcycle, Bus, Truck, Bicycle,
+  Pedestrian, and id 0 for all of the class. Vehicle properties: v_max,
+  a_max, a_max_long, a_min_long, v_s, constr_no_backward,
+  constr_no_lane_change (default true), compute_occ_m1/m2/m3, speedingFactor,
+  onlyInLane, wheelbase, maxSteeringAngle. Defaults: vehicles a_max 8 m/s²
+  and a_min_long −8 m/s², bicycles v_max 12 m/s, pedestrians 2 m/s and
+  0.6 m/s².
+  - A rejected update is only logged as a warning. `coverage_test.py`
+    catches the warning and raises.
+  - The "could not update ... ID: 0" warning in every SanDRA run comes
+    from `verify_sonia` calling `update_properties` before the scenario is
+    registered; `do_occupancy_prediction` repeats the update after
+    registering, which succeeds. Harmless, pre-existing.
+  - SPOT raises v_max / a_max of an obstacle to its current speed or
+    acceleration when these exceed the limit.
+- **M3** (`Vehicle::M3_safeDistanceOccupancy`) removes occupancy in the ego
+  vehicle's lane that would violate a safe distance to the ego vehicle. On
+  the strip map this cuts a strip-wide hole in front of other vehicles; the
+  recorded vehicles enter it. Switching M3 off removed every miss in the
+  traced example.
+- **Coverage measurement:** SPOT clips occupancy to the lanelets, so
+  vehicles still recorded a few metres past the road end looked
+  uncovered. Coverage now uses only the on-map part of a footprint and
+  skips steps with less than half of it on the map.
+- **Track ends:** see `RESULTS.md`, Phase 2. 0.7 s trimmed at both ends in
+  the converter and the calibration; scenarios and limits regenerated.
+- **Validator for figure colours:** node is not installed, so the dataviz
+  palette validator could not run; the coverage figure uses the first
+  three slots of the reference palette (already validated) and marker
+  shapes as a second encoding.
+- **Timings:** conversion of all sites about 15 min (DEL2 7 min);
+  calibration 3 min; coverage 120 scenarios × 5 configurations about 10 min.
+- **Tests:** `test_calibration.py`, `test_spot_limits.py`,
+  `test_coverage.py`, plus converter tests for the class sizes and the
+  trimming. Suite: 40 passed, 6 failed (the 6 pre-existing).
