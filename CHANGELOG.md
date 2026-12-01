@@ -64,3 +64,7 @@ All notable changes to this fork are documented here. The format follows
   speed and acceleration limits (95th/99th/99.5th percentile) from the
   IIT Delhi data, with sample sizes, flags for classes with too little data
   and the SPOT limits per level (`docs/india/tables/phase2_calibration*`).
+- `sandra/india/spot_limits.py`: SPOT update maps, original SanDRA's shared
+  setting and per-obstacle maps from the calibrated per-class limits
+  (lane changes allowed per class, SPOT's safe-distance abstraction M3
+  optional).
