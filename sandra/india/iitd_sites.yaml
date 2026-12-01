@@ -1,0 +1,36 @@
+# IIT Delhi UAV sites (Zenodo 10.5281/zenodo.17745347), as downloaded to
+# data/raw/iitd/. Each carriageway is converted separately.
+#
+#   file       CSV path relative to data/raw/iitd/
+#   direction  travel direction of the carriageway in the CSV frame:
+#              +1 = increasing x, -1 = decreasing x
+#   y_band     [min, max] CSV y [m] that contains the carriageway and no
+#              other road (service roads, opposite carriageway); read off
+#              docs/india/figures/phase1_sites_raw.png
+#   road_width optional override [m]; default: estimated from footprints
+#   nominal    width given in the dataset description, for comparison only
+
+DEL2:
+  file: DEL2/Micropscopic Vehicle Trajectories.csv
+  carriageways:
+    1: {direction: -1, y_band: [-0.8, 15.5], nominal: 14.0}
+DEL3:
+  file: DEL3/MVT_DEL 3.csv
+  carriageways:
+    1: {direction: 1, y_band: [14.5, 30.0], nominal: 14.0}
+DEL4:
+  file: DEL4/DEL_4.csv
+  carriageways:
+    1: {direction: 1, y_band: [-1.0, 9.5], nominal: 10.5}
+DEL5:
+  file: DEL5/DEL_5.csv
+  carriageways:
+    1: {direction: 1, y_band: [0.0, 9.5], nominal: 10.5}
+NDA1:
+  file: NDA/NDA_1.csv
+  carriageways:
+    1: {direction: 1, y_band: [44.0, 59.5], nominal: 14.0}  # above 59.5: merge ramp
+NDA2:
+  file: NDA/NDA_2.csv
+  carriageways:
+    1: {direction: -1, y_band: [23.5, 34.5], nominal: 14.0}

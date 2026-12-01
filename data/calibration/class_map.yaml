@@ -1,0 +1,113 @@
+# Vehicle classes: dataset type name -> class code, CommonRoad obstacle type,
+# SPOT class and default footprint. Read by tools/convert_iitd.py (Phase 1)
+# and the calibration tools (Phase 2). Edit here instead of in code.
+#
+#   code           class code used in limits.json and reports
+#   obstacle_type  CommonRoad ObstacleType value written to the scenario
+#   spot_class     SPOT obstacle class the per-type limits apply to
+#   spot_override  "auto": listed in the scenario's side table of auto IDs,
+#                  so SPOT can override the PassengerCar limits per ID
+#   name           everyday name used in scene descriptions
+#   width, length  default footprint [m], used when the CSV has no size
+#                  columns (DEL_4, DEL_5) or when dimensions_source = class_map
+#   source         "data": the IIT Delhi data contains this class;
+#                  "defaults": not in the IIT Delhi data, cautious defaults
+#                  (kept so scenarios from other datasets can be converted)
+#
+# The default footprints are the fixed per-class boxes of the IIT Delhi CSVs
+# (Data from Sky export): every vehicle of a class has the same size there.
+
+dimensions_source: data  # data | class_map
+
+classes:
+  Motorcycle:      # motorcycles and scooters (one class in the data)
+    code: M2W
+    obstacle_type: motorcycle
+    spot_class: Motorcycle
+    name: two-wheeler
+    width: 1.0
+    length: 2.5
+    source: data
+  Tuk-Tuk:         # auto-rickshaws (motorised three-wheelers)
+    code: M3W
+    obstacle_type: car
+    spot_class: PassengerCar
+    spot_override: auto
+    name: auto
+    width: 1.0
+    length: 2.5
+    source: data
+  Car:             # cars and SUVs
+    code: Car
+    obstacle_type: car
+    spot_class: PassengerCar
+    name: car
+    width: 2.0
+    length: 5.0
+    source: data
+  Medium Vehicle:  # light commercial vehicles: tempos, pickups
+    code: LCV
+    obstacle_type: car   # alternative to test: truck (--obstacle-type "Medium Vehicle=truck")
+    spot_class: PassengerCar
+    name: tempo
+    width: 2.6667
+    length: 5.8333
+    source: data
+  Bus:
+    code: Bus
+    obstacle_type: bus
+    spot_class: Bus
+    name: bus
+    width: 4.0
+    length: 12.5
+    source: data
+  Heavy Vehicle:   # trucks, heavy goods vehicles
+    code: HCV
+    obstacle_type: truck
+    spot_class: Truck
+    name: truck
+    width: 3.3333
+    length: 12.5
+    source: data
+  Bicycle:         # present in DEL_2, DEL_4, DEL_5 and NDA (few tracks)
+    code: Bicycle
+    obstacle_type: bicycle
+    spot_class: Bicycle
+    name: bicycle
+    width: 1.0
+    length: 2.5
+    source: data
+  Pedestrian:      # present in DEL_2, DEL_4, DEL_5 and NDA (few tracks)
+    code: Pedestrian
+    obstacle_type: pedestrian
+    spot_class: Pedestrian
+    name: pedestrian
+    width: 0.8333
+    length: 0.8333
+    source: data
+  # Not in the IIT Delhi data; for other datasets (SkyEye, Chennai).
+  E-Rickshaw:
+    code: ERick
+    obstacle_type: car
+    spot_class: PassengerCar
+    spot_override: auto
+    name: e-rickshaw
+    width: 1.0
+    length: 2.7
+    source: defaults
+  Cycle-Rickshaw:
+    code: CRick
+    obstacle_type: bicycle
+    spot_class: Bicycle
+    name: cycle-rickshaw
+    width: 1.2
+    length: 2.5
+    source: defaults
+  Animal:          # animals, handcarts, tractors: out of scope
+    code: Other
+    obstacle_type: unknown
+    spot_class: null
+    name: other road user
+    width: 1.5
+    length: 3.0
+    source: defaults

@@ -37,3 +37,12 @@ All notable changes to this fork are documented here. The format follows
   map (N equal strips, one lanelet each, with left/right adjacency) and a
   lane map (about 3.5 m lanes) of the same road, and the strips a footprint
   occupies.
+- `tools/convert_iitd.py` and `sandra/india/iitd.py`: IIT Delhi UAV CSV to
+  CommonRoad scenarios on a strip map and a lane map of the same road
+  (carriageway selection, road-axis alignment, Savitzky–Golay smoothing,
+  resampling to any Δt, ego vehicle and goal as in the MONA scenarios), with
+  a `.meta.json` per scenario holding obstacle classes and the auto IDs.
+- `data/calibration/class_map.yaml`: configurable vehicle classes (dataset
+  type, CommonRoad type, SPOT class, everyday name, default footprint).
+- `sandra/india/iitd_sites.yaml`: carriageway band and travel direction per
+  IIT Delhi site.
