@@ -1,6 +1,7 @@
 import os
 import warnings
-from typing import Optional, List
+from dataclasses import dataclass
+from typing import Optional, List, Tuple
 
 import numpy as np
 from commonroad.planning.planning_problem import PlanningProblem
@@ -333,6 +334,208 @@ class EgoLaneNetwork:
                     None,
                 )
         return instance
+
+
+@dataclass
+class StripGap:
+    """A free lateral interval of strips, wide enough for the ego vehicle."""
+
+    strip_ids: List[int]  # strips of the gap, right to left
+    d_min: float  # lateral bounds in the ego strip's curvilinear frame
+    d_max: float
+    target_ids: List[int]  # strips the ego reference point must be in to fit inside
+
+    @property
+    def width(self) -> float:
+        return self.d_max - self.d_min
+
+    @property
+    def center(self) -> float:
+        return 0.5 * (self.d_min + self.d_max)
+
+
+class EgoStripNetwork:
+    """Ego-centric view of a strip map (lane-less traffic, C1), parallel to EgoLaneNetwork.
+
+    Strips are adjacent lanelets in the travel direction (see
+    sandra.india.road). Lateral positions are taken in the curvilinear frame
+    of the strip that contains the ego vehicle's reference point, which is
+    also the reference path of the reachability analysis (on a straight road
+    any strip gives the same frame up to a lateral offset).
+
+    * ``occupied``: strips the ego footprint overlaps (KEEP_STRIPS keeps the
+      reference point in them);
+    * ``shifted(k)``: ``occupied`` moved by k strips (left positive), clipped
+      to the road; ``None`` if nothing is left of it beyond the current set
+      (the shift would leave the road);
+    * ``gaps``: maximal runs of strips free of obstacle footprints over the
+      ego vehicle's length plus a look-ahead, at least ego width + margin
+      wide; ``target_gap`` is the nearest one the ego vehicle is not already
+      centred in (ENTER_GAP).
+    """
+
+    def __init__(self, strips: List[Lanelet], bounds: np.ndarray, ego_d: Tuple[float, float],
+                 occupied_index: Tuple[int, int], centre_index: int, gaps: List["StripGap"],
+                 lane: Lane, max_shift_k: int = 2):
+        self.strips = strips
+        self.strip_ids = [s.lanelet_id for s in strips]
+        self.bounds = bounds  # len(strips) + 1 lateral boundaries, right to left
+        self.ego_d = ego_d  # (d_min, d_max) of the ego footprint
+        self.occupied_index = occupied_index
+        self.centre_index = centre_index
+        self.gaps = gaps
+        self.lane = lane
+        self.max_shift_k = max_shift_k
+
+    # ------------------------------------------------------------------ #
+    @classmethod
+    def from_scenario(
+        cls,
+        lanelet_network: LaneletNetwork,
+        ego_state,
+        ego_length: float,
+        ego_width: float,
+        obstacles: Optional[list] = None,
+        max_shift_k: int = 2,
+        gap_margin: float = 0.5,
+        lookahead_time: float = 2.0,
+        lookahead_min: float = 10.0,
+        tol: float = 1e-3,
+    ) -> "EgoStripNetwork":
+        position = np.asarray(ego_state.position, dtype=float)
+        ids = lanelet_network.find_lanelet_by_position([position])[0]
+        if not ids:
+            raise ValueError("ego vehicle is not on the strip map")
+        centre = lanelet_network.find_lanelet_by_id(ids[0])
+        # order the strips from right to left
+        rightmost = centre
+        while rightmost.adj_right and rightmost.adj_right_same_direction:
+            rightmost = lanelet_network.find_lanelet_by_id(rightmost.adj_right)
+        strips = [rightmost]
+        while strips[-1].adj_left and strips[-1].adj_left_same_direction:
+            strips.append(lanelet_network.find_lanelet_by_id(strips[-1].adj_left))
+
+        lane = Lane(0, [centre])
+        lane.clcs = CurvilinearCoordinateSystem(lane.center_vertices, 20, 0.1, 5.0)
+        s_ego, d_ego = lane.clcs.convert_to_curvilinear_coords(*position)
+        bounds = [cls._lateral(lane.clcs, strips[0].right_vertices, s_ego)]
+        bounds += [cls._lateral(lane.clcs, strip.left_vertices, s_ego) for strip in strips]
+        bounds = np.asarray(bounds)
+
+        half = ego_width / 2
+        ego_d = (d_ego - half, d_ego + half)
+        occupied = cls._index_range(bounds, *ego_d, tol)
+        centre_index = [s.lanelet_id for s in strips].index(centre.lanelet_id)
+
+        # obstacle footprints in the window ahead
+        v = float(getattr(ego_state, "velocity", 0.0) or 0.0)
+        window = (s_ego - ego_length / 2, s_ego + ego_length / 2 + max(lookahead_min, v * lookahead_time))
+        blocked = np.zeros(len(strips), dtype=bool)
+        for obstacle in obstacles or []:
+            occupancy = obstacle.occupancy_at_time(ego_state.time_step)
+            if occupancy is None or not hasattr(occupancy.shape, "vertices"):
+                continue
+            sd = []
+            for x, y in np.asarray(occupancy.shape.vertices):
+                try:
+                    sd.append(lane.clcs.convert_to_curvilinear_coords(x, y))
+                except Exception:  # outside the projection domain
+                    pass
+            if not sd:
+                continue
+            sd = np.asarray(sd)
+            if sd[:, 0].max() < window[0] or sd[:, 0].min() > window[1]:
+                continue
+            first, last = cls._index_range(bounds, sd[:, 1].min(), sd[:, 1].max(), tol)
+            blocked[first:last + 1] = True
+
+        gaps, start = [], None
+        for i in range(len(strips) + 1):
+            free = i < len(strips) and not blocked[i]
+            if free and start is None:
+                start = i
+            elif not free and start is not None:
+                d_min, d_max = bounds[start], bounds[i]
+                if d_max - d_min >= ego_width + gap_margin:
+                    # reference point positions that keep the footprint inside the gap
+                    lo, hi = d_min + half + gap_margin / 2, d_max - half - gap_margin / 2
+                    first, last = cls._index_range(bounds, lo, max(hi, lo), tol)
+                    gaps.append(StripGap([s.lanelet_id for s in strips[start:i]], d_min, d_max,
+                                         [s.lanelet_id for s in strips[first:last + 1]]))
+                start = None
+        return cls(strips, bounds, ego_d, occupied, centre_index, gaps, lane, max_shift_k)
+
+    @staticmethod
+    def _lateral(clcs, vertices: np.ndarray, s_ref: float) -> float:
+        """Lateral coordinate of a boundary polyline near longitudinal position s_ref."""
+        best, best_ds = None, np.inf
+        for x, y in vertices:
+            try:
+                s, d = clcs.convert_to_curvilinear_coords(x, y)
+            except Exception:  # outside the projection domain
+                continue
+            if abs(s - s_ref) < best_ds:
+                best, best_ds = d, abs(s - s_ref)
+        if best is None:
+            raise ValueError("strip boundary outside the curvilinear frame")
+        return float(best)
+
+    @staticmethod
+    def _index_range(bounds: np.ndarray, d_min: float, d_max: float, tol: float) -> Tuple[int, int]:
+        """Inclusive range of strips overlapped by [d_min, d_max] (clipped to the road)."""
+        n = len(bounds) - 1
+        first = int(np.searchsorted(bounds, d_min + tol, side="right")) - 1
+        last = int(np.searchsorted(bounds, d_max - tol, side="left")) - 1
+        first = min(max(first, 0), n - 1)
+        last = min(max(last, first), n - 1)
+        return first, last
+
+    # ------------------------------------------------------------------ #
+    @property
+    def occupied(self) -> List[int]:
+        first, last = self.occupied_index
+        return self.strip_ids[first:last + 1]
+
+    @property
+    def centre(self) -> int:
+        return self.strip_ids[self.centre_index]
+
+    def shifted(self, k: int) -> Optional[List[int]]:
+        """The occupied strips moved by k (left positive), clipped to the road."""
+        first, last = self.occupied_index
+        n = len(self.strip_ids)
+        new_first, new_last = max(first + k, 0), min(last + k, n - 1)
+        if new_first > new_last:
+            return None
+        if (k > 0 and new_last <= last) or (k < 0 and new_first >= first):
+            return None  # nothing beyond the current set: the shift would leave the road
+        return self.strip_ids[new_first:new_last + 1]
+
+    @property
+    def target_gap(self) -> Optional[StripGap]:
+        candidates = [g for g in self.gaps if self.centre not in g.target_ids]
+        if not candidates:
+            return None
+        ego_centre = 0.5 * sum(self.ego_d)
+        return min(candidates, key=lambda g: abs(g.center - ego_centre))
+
+    def strips_for(self, action) -> Optional[List[int]]:
+        """Strip set of a strip action, or None if the action is not available."""
+        from sandra.actions import StripLateralAction
+
+        if action == StripLateralAction.KEEP_STRIPS:
+            return self.occupied
+        if action == StripLateralAction.ENTER_GAP:
+            gap = self.target_gap
+            return gap.target_ids if gap else None
+        if abs(action.shift) > self.max_shift_k:
+            return None
+        return self.shifted(action.shift)
+
+    def available_actions(self) -> list:
+        from sandra.actions import StripLateralAction
+
+        return [a for a in StripLateralAction if self.strips_for(a) is not None]
 
 
 if __name__ == "__main__":
