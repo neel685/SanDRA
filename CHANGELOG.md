@@ -109,6 +109,20 @@ All notable changes to this fork are documented here. The format follows
   Regulations, 2017, priority classes (safety / convenience) and
   `relaxation_order`. The clauses are marked UNVERIFIED: only an unverified
   copy of the regulations could be retrieved. `InterstateRule` is unchanged.
+- Verification of R_IN1–R_IN5 behind `SanDRAConfiguration.rule_set =
+  "india"` (default `"interstate"`: R_G1–R_G3 as before), with
+  `india_speed_limit`, `india_left_portion`, `rule_target_range` and
+  `rule_max_targets` (`sandra/india/rules.py`). Targets are strip-aware: the
+  leader overlaps one of the ego vehicle's strips, vehicles to pass are
+  slower vehicles ahead or beside. R_IN1, R_IN4 and R_IN5 are LTLf formulas;
+  R_IN2 widens the road users' footprints by the calibrated clearance and
+  R_IN3 caps the ego vehicle's speed, both as configuration changes like
+  R_G2. New reach-semantic predicates `IndBehind_V`, `IndLeftOf_V`,
+  `IndRightOf_V` and `IndSafeDistance_V` (`sandra/india/predicates.py`,
+  registered at run time) replace the C++ Behind_V / SafeDistance_V, whose
+  longitudinal frame is offset by the reference-path extension and whose
+  safe distance uses the action-restricted deceleration. Under per-type
+  SPOT the rule targets are constant-velocity "rule ghosts".
 - `tools/calibrate_clearance.py` and the `lateral_clearance` entry of
   `data/calibration/limits.json`: lateral clearance d(v, type) that car
   drivers keep to the nearest road user beside them (p5 per speed bin and

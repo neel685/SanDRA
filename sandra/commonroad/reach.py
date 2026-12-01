@@ -35,7 +35,7 @@ from sandra.config import (
 from sandra.utility.general import extract_ego_vehicle
 from sandra.utility.road_network import EgoLaneNetwork, EgoStripNetwork, Lane
 from sandra.verifier import ActionLTL, VerifierBase, VerificationStatus
-from sandra.rules import InterstateRule
+from sandra.rules import INDIAN_RULES, IndianRule, InterstateRule
 
 from commonroad_spot.spot_interface import SPOTInterface
 
@@ -120,6 +120,10 @@ class ReachVerifier(VerifierBase):
             # between them can contain the ego vehicle's initial position, which then
             # lies in no lanelet and fails every lateral formula
             self.reach_config.semantic_model.buffer_polygon = 0.0
+        # Indian rules (rule_set = "india"): targets and rule ghosts must exist before the semantic model
+        self.india_rules = None
+        if self.sandra_config.rule_set == "india":
+            self.india_rules = self._build_india_rules()
         self.semantic_model = SemanticModel(self.reach_config)
         rule_interface = TrafficRuleInterface(self.reach_config, self.semantic_model)
         self.reach_interface = SemanticReachableSetInterface(
@@ -166,6 +170,8 @@ class ReachVerifier(VerifierBase):
 
         if actions:
             ltl_list = []
+            if self.india_rules is not None:  # R_IN2 / R_IN3 change the configuration
+                self.india_rules.apply(self.reach_config, list(rules or []))
 
             # reset the specification list within the rule interface
             for action in actions:
@@ -265,6 +271,8 @@ class ReachVerifier(VerifierBase):
         Parses the given traffic rule into its corresponding LTL formula or applies
         modifications to the reachability configuration.
         """
+        if isinstance(traffic_rule, IndianRule):
+            return self.india_rules.formula(traffic_rule)
         if traffic_rule == InterstateRule.RG_1:
             initial_lanelet = self.scenario.lanelet_network.find_most_likely_lanelet_by_state(
                 [self.initial_state]
@@ -340,7 +348,7 @@ class ReachVerifier(VerifierBase):
         only_in_lane: bool = False,
     ) -> VerificationStatus:
         if self.sandra_config.use_rules_in_reach and rules is None:
-            rules = [InterstateRule.RG_1, InterstateRule.RG_2, InterstateRule.RG_3]
+            rules = self.default_rules()
 
         if self.sandra_config.use_sonia:
             return self.verify_sonia(actions, rules, only_in_lane)
@@ -360,6 +368,11 @@ class ReachVerifier(VerifierBase):
             actions=actions,
             rules=rules,
         )
+
+        if self.india_rules is not None and self.india_rules.speed_infeasible(
+                self.reach_config, self.sandra_config.h * self.reach_config.planning.dt):
+            print("[Verifier] Result: UNSAFE – the action cannot keep the speed limit (R_IN3).")
+            return VerificationStatus.UNSAFE
 
         print("[Verifier] Computing reachable sets...")
         try:
@@ -478,8 +491,10 @@ class ReachVerifier(VerifierBase):
         horizon = (config.h + 1) * scenario.dt
 
         classes = set_based.obstacle_classes(scenario, set_based.load_meta(self.reach_config.general.path_scenario))
+        from sandra.india.rules import is_ghost
         present = [o for o in scenario.dynamic_obstacles
-                   if o.initial_state.time_step == 0 and classes.get(o.obstacle_id) in limits["classes"]]
+                   if o.initial_state.time_step == 0 and classes.get(o.obstacle_id) in limits["classes"]
+                   and not is_ghost(o.obstacle_id)]  # rule ghosts lie inside their obstacle's occupancy
         late = [o for o in scenario.dynamic_obstacles if o.initial_state.time_step > 0]
 
         # vehicles appearing later: phantoms over the unobserved entry zones
@@ -543,6 +558,33 @@ class ReachVerifier(VerifierBase):
             "level": level,
             "spot_seconds": spot_seconds,
         }
+
+    # ------------------------------------------------------------------ #
+    # Indian rules (Phase 5, C3)
+    def default_rules(self) -> list:
+        if self.sandra_config.rule_set == "india":
+            return list(INDIAN_RULES)
+        return [InterstateRule.RG_1, InterstateRule.RG_2, InterstateRule.RG_3]
+
+    def _build_india_rules(self):
+        from sandra.india import set_based
+        from sandra.india.rules import IndiaRuleContext
+
+        config = self.sandra_config
+        scenario = self.reach_config.scenario
+        frame = self.ego_strip_network
+        if frame is None:  # lane map: the lanes are the "strips" of the rule frame
+            obstacles = list(scenario.dynamic_obstacles)
+            frame = EgoStripNetwork.from_scenario(scenario.lanelet_network, self.initial_state,
+                                                  self.reach_config.vehicle.ego.length,
+                                                  self.reach_config.vehicle.ego.width, obstacles)
+        path = config.limits_file
+        limits_file = path if os.path.isabs(path) else os.path.join(PROJECT_ROOT, path)
+        classes = set_based.obstacle_classes(scenario, set_based.load_meta(self.reach_config.general.path_scenario))
+        use_ghosts = config.use_sonia and config.spot_per_type
+        ego = self.reach_config.vehicle.ego
+        return IndiaRuleContext.build(scenario, self.initial_state, ego.length, frame, config, classes,
+                                      limits_file, use_ghosts, config.h + 1, ego.a_lon_min, ego.t_react)
 
     def extract_corridor(self):
         # todo: goal shape?
