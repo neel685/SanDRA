@@ -49,3 +49,9 @@ All notable changes to this fork are documented here. The format follows
 - `tools/plot_iitd_sites.py`: raw positions, carriageway bands and the
   estimated roads of the IIT Delhi sites
   (`docs/india/figures/phase1_sites_raw.png`).
+- `tools/feasibility_india.py`: verifies every action pair of original
+  SanDRA on a converted scenario (strip and lane map, most-likely and SPOT
+  prediction), with timings and a figure of the map, reachable set and SPOT
+  occupancy.
+- `docs/india/RESULTS.md`, Phase 1: converted sites and the feasibility
+  gate on DEL_2 (`docs/india/tables/phase1_*`, `docs/india/figures/`).

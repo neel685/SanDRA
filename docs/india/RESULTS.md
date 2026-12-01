@@ -122,3 +122,76 @@ python tools/analyze_highenv.py --base outputs/highenv --model qwen3:8b \
     --csv docs/india/tables/phase0_setting1_runs.csv \
     --summary docs/india/tables/phase0_setting1_summary.md
 ```
+
+## Phase 1 — IIT Delhi converter and feasibility gate (C6)
+
+**Data.** All five IIT Delhi releases (DEL_2–DEL_5, NDA_1–NDA_2; Zenodo
+10.5281/zenodo.17745347, CC-BY-4.0), MD5-checked against Zenodo. The
+recordings are 10 Hz (not 30 fps), drone-tracked with Data from Sky over
+160–195 m of midblock road.
+
+**Conversion** (`tools/convert_iitd.py`, settings for the closed-loop level:
+Δt = 0.2 s, 45 steps = 30 decision steps + h = 15, goal at step 30, a start
+time every 10 s, a car as ego vehicle, 1.0 m strips). Per carriageway
+([`tables/phase1_sites.md`](tables/phase1_sites.md); bands and estimated
+roads in [`figures/phase1_sites_raw.png`](figures/phase1_sites_raw.png)):
+
+| Site | Road width (nominal) | Length | Edge dev. | Strips / lanes | Scenarios | Road users per scenario (min / median / max) |
+|---|---|---|---|---|---|---|
+| DEL2 | 15.10 m (14 m) | 176 m | 1.06 m | 15 / 4 | 379 | 21 / 106 / 182 |
+| DEL3 | 14.05 m (14 m) | 177 m | 1.28 m | 14 / 4 | 379 | 20 / 51 / 80 |
+| DEL4 | 9.37 m (10.5 m) | 194 m | 1.51 m | 9 / 3 | 371 | 6 / 20 / 42 |
+| DEL5 | 9.15 m (10.5 m) | 195 m | 1.02 m | 9 / 3 | 346 | 4 / 17 / 39 |
+| NDA1 | 17.18 m (14 m) | 163 m | 2.79 m | 17 / 5 | 170 | 6 / 17 / 32 |
+| NDA2 | 12.11 m (14 m) | 160 m | 2.73 m | 12 / 3 | 191 | 4 / 15 / 30 |
+
+- The road width is estimated from the vehicle footprints (0.1 % and
+  99.9 % quantiles of the footprint edges); "edge dev." is the largest
+  deviation of a 10 m section's edge from the straight-road edge.
+- DEL2 and DEL3 match the stated 14 m. DEL4/DEL5 use only about 9.3 m of
+  the stated 10.5 m within the drone view.
+- NDA1/NDA2 are approximate: merge ramps and crossing (U-turn) flows join
+  the carriageway, so their edges deviate by up to 2.8 m. They need a
+  closer look before they are used in setting S2.
+
+**Feasibility gate** (`tools/feasibility_india.py`): original SanDRA,
+unchanged, on two DEL2 scenarios with 15 strips. Each of the 9
+(longitudinal, lateral) pairs of original SanDRA is verified; on the strip
+map a "lane" is one strip, so these are single-strip moves (strip actions
+follow in Phase 4). The lane map of the same road is the original-SanDRA
+baseline (E0).
+
+| Scenario | Map | Prediction | Build | Safe pairs | Verification per pair |
+|---|---|---|---|---|---|
+| IND_DEL2-1_3025_T-6001 (152 other road users) | strips | most-likely, h = 15 | 23.2 s | 9 / 9 | 0.23 s |
+| | strips | set-based (default SPOT), h = 8 | 20.7 s | 0 / 9 | 0.36 s |
+| | lanes | most-likely | 9.5 s | 6 / 9 | 0.23 s |
+| | lanes | set-based | 7.3 s | 1 / 9 (decelerate, follow lane) | 0.19 s |
+| IND_DEL2-1_13179_T-27001 (28 other road users) | strips | most-likely | 4.3 s | 9 / 9 | 0.03 s |
+| | strips | set-based | 4.2 s | 0 / 9 | 0.04 s |
+| | lanes | most-likely | 0.9 s | 6 / 6 (right lane change not available) | 0.02 s |
+| | lanes | set-based | 0.9 s | 1 / 6 (decelerate, follow lane) | 0.02 s |
+
+Per-pair results: `tables/phase1_feasibility_<scenario>.json`. Figures:
+[`figures/phase1_feasibility_IND_DEL2-1_3025_T-6001.png`](figures/phase1_feasibility_IND_DEL2-1_3025_T-6001.png),
+[`figures/phase1_feasibility_IND_DEL2-1_13179_T-27001.png`](figures/phase1_feasibility_IND_DEL2-1_13179_T-27001.png)
+(strip map with road users by class; reachable set under most-likely
+prediction; SPOT occupancy at the horizon).
+
+- **Gate passed.** Strip scenarios load, CommonRoad-Reach (reach-semantic)
+  and SPOT run on them without errors.
+- **Default SPOT freezes on lane-less data**, as expected (H1): with the
+  shared limits (a_max = 12 m/s², v_max = 30 m/s, no lane constraint) the
+  occupancy of every vehicle spreads over the full road width within the
+  horizon, also in light traffic. No pair is safe on the strip map; on the
+  lane map only "decelerate, follow lane" is.
+- **Most-likely prediction** (recorded trajectories) verifies every pair on
+  the strip map.
+- **Runtime:** building the verifier is dominated by reach-semantic
+  planning a route for every obstacle (23 s for 152 road users, 4 s for
+  28); verification takes 0.02–0.36 s per pair. Phase 3's obstacle
+  filtering addresses the build time.
+- **Vehicles entering later:** SPOT only predicts vehicles present at
+  t = 0; vehicles that enter the drone view later keep their recorded
+  trajectory in set-based mode (13 of 152 and 16 of 28 here). To be
+  handled in Phase 3.

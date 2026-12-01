@@ -1,0 +1,719 @@
+{
+ "scenario": "IND_DEL2-1_3025_T-6001",
+ "map": {
+  "kind": "strips",
+  "count": 15,
+  "strip_width": 1.0066666666666666,
+  "requested_strip_width": 1.0
+ },
+ "road": {
+  "width": 15.1,
+  "length": 175.76,
+  "nominal_width": 14.0
+ },
+ "obstacles": 153,
+ "maps": {
+  "strips": {
+   "most_likely": {
+    "h": 15,
+    "build_seconds": 23.21,
+    "pairs": {
+     "keep|follow_lane": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "seconds": 0.228
+     },
+     "keep|left": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       2,
+       3,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       2
+      ],
+      "seconds": 0.227
+     },
+     "keep|right": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       2,
+       3,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       5,
+       5,
+       4,
+       4,
+       2
+      ],
+      "seconds": 0.239
+     },
+     "accelerate|follow_lane": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "seconds": 0.239
+     },
+     "accelerate|left": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       2,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       5,
+       4
+      ],
+      "seconds": 0.249
+     },
+     "accelerate|right": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       2,
+       3,
+       4,
+       5,
+       5,
+       5,
+       4,
+       4,
+       5,
+       5,
+       5,
+       5,
+       7,
+       5
+      ],
+      "seconds": 0.24
+     },
+     "decelerate|follow_lane": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "seconds": 0.23
+     },
+     "decelerate|left": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       2,
+       3,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       2
+      ],
+      "seconds": 0.225
+     },
+     "decelerate|right": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       2,
+       3,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       2
+      ],
+      "seconds": 0.236
+     }
+    },
+    "obstacles": 152,
+    "set_based_obstacles": 0
+   },
+   "set_based": {
+    "h": 8,
+    "build_seconds": 20.7,
+    "pairs": {
+     "keep|follow_lane": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 1.431
+     },
+     "keep|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.236
+     },
+     "keep|right": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.238
+     },
+     "accelerate|follow_lane": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.221
+     },
+     "accelerate|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.226
+     },
+     "accelerate|right": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.238
+     },
+     "decelerate|follow_lane": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.221
+     },
+     "decelerate|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.218
+     },
+     "decelerate|right": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.231
+     }
+    },
+    "obstacles": 152,
+    "set_based_obstacles": 139
+   }
+  },
+  "lanes": {
+   "most_likely": {
+    "h": 15,
+    "build_seconds": 9.47,
+    "pairs": {
+     "keep|follow_lane": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "seconds": 0.217
+     },
+     "keep|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.229
+     },
+     "keep|right": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       2,
+       3,
+       4,
+       4,
+       4,
+       4,
+       5,
+       5,
+       5,
+       4,
+       4,
+       4,
+       2
+      ],
+      "seconds": 0.228
+     },
+     "accelerate|follow_lane": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       2,
+       3,
+       4,
+       3,
+       3,
+       3,
+       4,
+       5,
+       6,
+       7,
+       7
+      ],
+      "seconds": 0.228
+     },
+     "accelerate|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.223
+     },
+     "accelerate|right": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       2,
+       3,
+       5,
+       6,
+       5,
+       6,
+       8,
+       8,
+       6,
+       5,
+       7,
+       8,
+       6
+      ],
+      "seconds": 0.225
+     },
+     "decelerate|follow_lane": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       2,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "seconds": 0.223
+     },
+     "decelerate|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.227
+     },
+     "decelerate|right": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       2,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       2
+      ],
+      "seconds": 0.225
+     }
+    },
+    "obstacles": 152,
+    "set_based_obstacles": 0
+   },
+   "set_based": {
+    "h": 8,
+    "build_seconds": 7.32,
+    "pairs": {
+     "keep|follow_lane": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.467
+     },
+     "keep|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.153
+     },
+     "keep|right": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.153
+     },
+     "accelerate|follow_lane": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.153
+     },
+     "accelerate|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.158
+     },
+     "accelerate|right": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.161
+     },
+     "decelerate|follow_lane": {
+      "status": "safe",
+      "nodes_per_step": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1,
+       1
+      ],
+      "seconds": 0.169
+     },
+     "decelerate|left": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.16
+     },
+     "decelerate|right": {
+      "status": "unsafe",
+      "nodes_per_step": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "seconds": 0.156
+     }
+    },
+    "obstacles": 152,
+    "set_based_obstacles": 139
+   }
+  }
+ }
+}
