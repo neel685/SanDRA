@@ -339,7 +339,7 @@ Ablation of the per-type setting (strip map / lane map, not frozen):
   vehicles violate (Phase 2); without phantoms, vehicles that appear later
   follow their recorded future, which the verifier could not know.
   Dropping both gives 75 % (strips) and 98 % (lanes) not frozen, but with
-  2.7 % of footprints outside the prediction and future knowledge.
+  2.7 % of footprint steps outside the prediction and future knowledge.
 - **Vehicles closing from behind** freeze many scenarios: with M3 off a
   faster vehicle behind, in a neighbouring strip, can reach the ego vehicle
   within its limits unless the ego accelerates (example: IND_DEL2-1_13175_T-27008,
