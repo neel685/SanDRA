@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Union, List
 
-from sandra.actions import LongitudinalAction, LateralAction
+from sandra.actions import LongitudinalAction, LateralAction, StripLateralAction
 
 
 class ActionLTL(Enum):
@@ -16,8 +16,19 @@ class ActionLTL(Enum):
     CHANGE_RIGHT = "FG (InRightAdjacentLane)"
     FOLLOW_LANE = "G (InCurrentLane)"
 
+    # strip actions (lane-less traffic); the placeholders are replaced by
+    # InLanelet disjunctions of the strip sets of EgoStripNetwork
+    KEEP_STRIPS = "G (InStripsCurrent)"
+    SHIFT_LEFT_1 = "FG (InStripsLeft1)"
+    SHIFT_LEFT_2 = "FG (InStripsLeft2)"
+    SHIFT_LEFT_3 = "FG (InStripsLeft3)"
+    SHIFT_RIGHT_1 = "FG (InStripsRight1)"
+    SHIFT_RIGHT_2 = "FG (InStripsRight2)"
+    SHIFT_RIGHT_3 = "FG (InStripsRight3)"
+    ENTER_GAP = "FG (InGap)"
+
     @classmethod
-    def from_action(cls, action: Union["LongitudinalAction", "LateralAction"]) -> str:
+    def from_action(cls, action: Union["LongitudinalAction", "LateralAction", "StripLateralAction"]) -> str:
         """Obtains LTL formula from the given action"""
         try:
             return f"LTL {cls[action.name].value}"
