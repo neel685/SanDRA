@@ -103,6 +103,11 @@ All notable changes to this fork are documented here. The format follows
   held-out scenarios per map and SPOT setting, with ablation options
   (`docs/india/tables/phase3_setbased*.md`); `docs/india/RESULTS.md`,
   Phase 3.
+- `tools/calibrate_clearance.py` and the `lateral_clearance` entry of
+  `data/calibration/limits.json`: lateral clearance d(v, type) that car
+  drivers keep to the nearest road user beside them (p5 per speed bin and
+  neighbour class, IIT Delhi training split), for rule R_IN2
+  (`docs/india/tables/phase5_clearance.md`).
 - `tools/strip_eval.py`: strip actions against lane actions on held-out
   scenarios per map, prediction and strip width
   (`docs/india/tables/phase4_strip_eval*.md`); `docs/india/RESULTS.md`,

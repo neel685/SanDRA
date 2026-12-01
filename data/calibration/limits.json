@@ -654,5 +654,232 @@
    },
    "flag": "not in the data: cautious defaults"
   }
+ },
+ "lateral_clearance": {
+  "meta": {
+   "generated_by": "tools/calibrate_clearance.py",
+   "sites": [
+    "DEL2",
+    "DEL3",
+    "DEL4",
+    "DEL5",
+    "NDA1",
+    "NDA2"
+   ],
+   "train_fraction": 0.7,
+   "trim_samples": 7,
+   "frame_step": 5,
+   "percentile": 5.0,
+   "min_samples": 200,
+   "speed_bins_lower_mps": [
+    0.0,
+    3.0,
+    6.0,
+    9.0,
+    12.0
+   ],
+   "subjects": [
+    "Car"
+   ],
+   "overlapping_share": 0.168,
+   "overlaps_dropped": true,
+   "definition": "nearest left/right neighbour with longitudinal overlap; gap between footprints; d = max(0, percentile) per subject speed bin and neighbour class; d[i] applies from speed_bins_lower_mps[i]",
+   "regulation": "no clause of the Motor Vehicles (Driving) Regulations, 2017 sets a lateral clearance"
+  },
+  "overall": 0.106,
+  "by_class": {
+   "Bicycle": {
+    "d": [
+     0.3,
+     0.3,
+     0.3,
+     0.3,
+     0.3
+    ],
+    "n": [
+     11,
+     6,
+     75,
+     106,
+     49
+    ],
+    "source": [
+     "class",
+     "class",
+     "class",
+     "class",
+     "class"
+    ],
+    "median": 1.622
+   },
+   "Bus": {
+    "d": [
+     0.39,
+     0.538,
+     0.475,
+     0.967,
+     0.698
+    ],
+    "n": [
+     5242,
+     3257,
+     780,
+     1717,
+     407
+    ],
+    "source": [
+     "cell",
+     "cell",
+     "cell",
+     "cell",
+     "cell"
+    ],
+    "median": 1.674
+   },
+   "Car": {
+    "d": [
+     0.107,
+     0.143,
+     0.319,
+     0.314,
+     0.328
+    ],
+    "n": [
+     137176,
+     57740,
+     15235,
+     21464,
+     4931
+    ],
+    "source": [
+     "cell",
+     "cell",
+     "cell",
+     "cell",
+     "cell"
+    ],
+    "median": 0.625
+   },
+   "HCV": {
+    "d": [
+     0.101,
+     0.126,
+     0.246,
+     0.29,
+     0.169
+    ],
+    "n": [
+     1008,
+     693,
+     568,
+     1585,
+     815
+    ],
+    "source": [
+     "cell",
+     "cell",
+     "cell",
+     "cell",
+     "cell"
+    ],
+    "median": 1.241
+   },
+   "LCV": {
+    "d": [
+     0.054,
+     0.074,
+     0.165,
+     0.226,
+     0.15
+    ],
+    "n": [
+     17123,
+     9763,
+     3948,
+     6718,
+     1120
+    ],
+    "source": [
+     "cell",
+     "cell",
+     "cell",
+     "cell",
+     "cell"
+    ],
+    "median": 0.874
+   },
+   "M2W": {
+    "d": [
+     0.036,
+     0.059,
+     0.194,
+     0.277,
+     0.494
+    ],
+    "n": [
+     35965,
+     15401,
+     8785,
+     13432,
+     4032
+    ],
+    "source": [
+     "cell",
+     "cell",
+     "cell",
+     "cell",
+     "cell"
+    ],
+    "median": 0.59
+   },
+   "M3W": {
+    "d": [
+     0.113,
+     0.154,
+     0.297,
+     0.421,
+     0.622
+    ],
+    "n": [
+     27421,
+     11909,
+     4181,
+     7845,
+     2293
+    ],
+    "source": [
+     "cell",
+     "cell",
+     "cell",
+     "cell",
+     "cell"
+    ],
+    "median": 0.788
+   },
+   "Pedestrian": {
+    "d": [
+     0.106,
+     0.106,
+     0.106,
+     0.106,
+     0.106
+    ],
+    "n": [
+     13,
+     9,
+     24,
+     35,
+     87
+    ],
+    "source": [
+     "all",
+     "all",
+     "all",
+     "all",
+     "all"
+    ],
+    "median": 5.878
+   }
+  }
  }
 }
