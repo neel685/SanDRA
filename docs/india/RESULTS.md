@@ -195,3 +195,86 @@ prediction; SPOT occupancy at the horizon).
   t = 0; vehicles that enter the drone view later keep their recorded
   trajectory in set-based mode (13 of 152 and 16 of 28 here). To be
   handled in Phase 3.
+
+## Phase 2 — per-class limits and SPOT coverage (C2, part 1)
+
+**Converter changes found by the coverage test** (scenarios regenerated;
+site summary in [`tables/phase2_sites.md`](tables/phase2_sites.md)):
+- 0.7 s are dropped at both ends of every track piece. Vehicles leaving the
+  camera view showed braking of up to 11 m/s² (box cut at the image edge,
+  smoothing least reliable at the ends); 88 % of the footprints that left
+  even calibrated occupancy were within 12 steps of their track's end.
+- Autos and buses use real footprints (1.3 × 2.65 m, 2.6 × 12 m) instead of
+  the CSV boxes (1.0 × 2.5 m, 4.0 × 12.5 m), as decided at the Phase 1
+  review.
+
+**Calibration** (`tools/calibrate_limits.py` → `data/calibration/limits.json`;
+first 70 % of each recording, all six sites pooled; full table in
+[`tables/phase2_calibration.md`](tables/phase2_calibration.md), per site in
+[`tables/phase2_calibration_sites.csv`](tables/phase2_calibration_sites.csv)):
+
+| Class | Tracks | Calibrated | v p99 [m/s] | a_lon+ p99 | a_lon− p99 | \|a_lat\| p99 | \|a\| p99 [m/s²] |
+|---|---|---|---|---|---|---|---|
+| M2W (two-wheeler) | 5374 | yes | 15.7 | 1.48 | 2.05 | 0.82 | 1.86 |
+| M3W (auto) | 2251 | yes | 12.5 | 1.39 | 2.17 | 0.36 | 1.76 |
+| Car | 6592 | yes | 16.4 | 2.13 | 3.06 | 0.37 | 2.49 |
+| LCV | 1326 | yes | 13.4 | 2.80 | 2.81 | 0.34 | 2.82 |
+| Bus | 242 | yes | 12.2 | 3.96 | 5.53 | 0.28 | 4.59 |
+| HCV | 277 | yes | 15.1 | 5.09 | 6.27 | 0.51 | 5.59 |
+| Bicycle | 44 | **no** (< 50 tracks) | 6.7 | 0.79 | 1.37 | 0.42 | 1.15 |
+| Pedestrian | 41 | **no** (< 50 tracks) | 3.6 | 0.86 | 0.76 | 0.58 | 0.90 |
+
+- SPOT limits: v_max = v, a_max = |a|, a_max_long / a_min_long from the
+  signed longitudinal values (percentile among samples of that sign).
+- Uncalibrated classes get cautious defaults, never below the observed
+  p99.5: bicycles original SanDRA's 12 m/s² / 30 m/s, pedestrians
+  3.65 m/s and 1.02 m/s² (SPOT's own pedestrian default of 2 m/s is below
+  the data). E-rickshaws, cycle-rickshaws and others are not in the data.
+- Two-wheelers have the largest lateral acceleration (0.82 m/s² against
+  0.28–0.51 for the other classes): they weave. SPOT has no lateral limit;
+  a_max bounds the total acceleration.
+- Bus and HCV accelerations are high for heavy vehicles (|a| p99 of 4.6
+  and 5.6 m/s²); probably tracking jitter of the large boxes. This errs on
+  the safe side.
+- All footprints are fixed per class in the data, so the footprint
+  "percentile" is the class box.
+
+**Coverage** (`tools/coverage_test.py`; 120 held-out scenarios, 20 per
+site, strip map, h = 8 at Δt = 0.2 s; a footprint counts as covered if at
+most 1 % of its on-map area is outside the predicted occupancy; 1,816 road
+users, 13,898 steps; full tables in
+[`tables/phase2_coverage.md`](tables/phase2_coverage.md)):
+
+| SPOT configuration | Steps covered | Vehicles covered at all steps | Mean occupancy area | SPOT time per obstacle |
+|---|---|---|---|---|
+| (a) original SanDRA (a_max 12, v_max 30) | 98.8 % | 97.8 % | 140 m² | 4.1 ms |
+| (b) (a) with lane changes allowed | 98.8 % | 97.8 % | 140 m² | 4.3 ms |
+| (c) per-type p99, lane changes for M2W/M3W (planned Phase 3 setting) | 97.3 % | 94.4 % | 46 m² | 2.7 ms |
+| (c) with lane changes for all | 97.3 % | 94.4 % | 46 m² | 2.9 ms |
+| **(c) per-type p99, lane changes for all, M3 off** | **99.7 %** | **99.6 %** | **48 m²** | 2.8 ms |
+| same at p95 / p99.5 | 99.3 % / 99.8 % | 98.6 % / 99.7 % | 30 / 57 m² | |
+| lane map: (a) / per-type p99, M3 off | 98.3 % / 99.8 % | 97.0 % / 99.7 % | 139 / 48 m² | |
+
+![Coverage and occupancy area per class](figures/phase2_coverage.png)
+
+- **H3 holds** for per-type limits without M3: 99.7 % of steps covered
+  (every class ≥ 99.2 %; M3W lowest) with a third of the default's
+  occupancy area. The per-class gain in area is largest for two-wheelers
+  and autos (119–124 m² → 24–25 m²).
+- **SPOT's M3 is the main source of misses.** M3 assumes that other
+  vehicles keep a safe distance to the ego vehicle and removes their
+  occupancy in the ego vehicle's lane; in lane-less traffic vehicles cut in
+  close, so the assumption fails. Original SanDRA's default, which keeps
+  M3, misses 1.2 % of steps despite its much larger limits.
+- **Lane-change constraints have no effect** on the strip map (a = b, and
+  both per-type lane settings are equal): the occupancy is not limited by
+  them here.
+- Remaining misses at p99 without M3 (0.3 % of steps): vehicles that brake
+  or accelerate beyond their class's p99, which a p99 limit allows by
+  design.
+- Coverage only counts footprints on the road map; 8 of 13,906 steps were
+  skipped because less than half of the vehicle was on the map.
+
+**Consequence for Phase 3:** per-type SPOT uses the p99 limits with M3 off
+and lane changes allowed for every class, not lane changes for
+two-wheelers and autos only as planned.
