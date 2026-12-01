@@ -10,12 +10,20 @@
 #   name           everyday name used in scene descriptions
 #   width, length  default footprint [m], used when the CSV has no size
 #                  columns (DEL_4, DEL_5) or when dimensions_source = class_map
+#   use_class_size true: use width/length even when the CSV has sizes (the
+#                  CSV box of this class is far from the real vehicle)
 #   source         "data": the IIT Delhi data contains this class;
 #                  "defaults": not in the IIT Delhi data, cautious defaults
 #                  (kept so scenarios from other datasets can be converted)
 #
 # The default footprints are the fixed per-class boxes of the IIT Delhi CSVs
 # (Data from Sky export): every vehicle of a class has the same size there.
+# Two of them are replaced by typical real sizes (use_class_size): the auto
+# box (1.0 m wide) is narrower than a real auto-rickshaw (about 1.3 m, e.g.
+# Bajaj RE: 2.64 m x 1.30 m), which is unsafe for collision checks, and the
+# bus box (4.0 m wide) is far wider than a city bus (2.6 m x 12 m), which
+# blocks strips that are free. The other boxes are slightly larger than the
+# real vehicles, the safe side, and are kept.
 
 dimensions_source: data  # data | class_map
 
@@ -34,8 +42,9 @@ classes:
     spot_class: PassengerCar
     spot_override: auto
     name: auto
-    width: 1.0
-    length: 2.5
+    width: 1.3
+    length: 2.65
+    use_class_size: true
     source: data
   Car:             # cars and SUVs
     code: Car
@@ -58,8 +67,9 @@ classes:
     obstacle_type: bus
     spot_class: Bus
     name: bus
-    width: 4.0
-    length: 12.5
+    width: 2.6
+    length: 12.0
+    use_class_size: true
     source: data
   Heavy Vehicle:   # trucks, heavy goods vehicles
     code: HCV

@@ -78,6 +78,7 @@ class VehicleClass:
     length: float
     source: str
     spot_override: Optional[str] = None
+    use_class_size: bool = False  # class-map footprint even when the CSV has sizes
 
 
 @dataclass
@@ -101,6 +102,7 @@ class ClassMap:
                 length=float(entry["length"]),
                 source=entry.get("source", "data"),
                 spot_override=entry.get("spot_override"),
+                use_class_size=bool(entry.get("use_class_size", False)),
             )
         source = raw.get("dimensions_source", "data")
         if source not in ("data", "class_map"):
@@ -150,6 +152,11 @@ def assign_dimensions(df: pd.DataFrame, class_map: ClassMap) -> pd.DataFrame:
     else:
         df["w"] = df["type"].map(lambda t: class_map.get(t).width)
         df["l"] = df["type"].map(lambda t: class_map.get(t).length)
+    for type_name in df["type"].unique():
+        vehicle_class = class_map.get(type_name)
+        if use_data and vehicle_class.use_class_size:
+            mask = df["type"] == type_name
+            df.loc[mask, "w"], df.loc[mask, "l"] = vehicle_class.width, vehicle_class.length
     return df
 
 

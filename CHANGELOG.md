@@ -46,6 +46,9 @@ All notable changes to this fork are documented here. The format follows
   type, CommonRoad type, SPOT class, everyday name, default footprint).
 - `sandra/india/iitd_sites.yaml`: carriageway band and travel direction per
   IIT Delhi site.
+- `use_class_size` in `class_map.yaml`: use the class footprint even when the
+  CSV has a size; set for autos (1.3 m x 2.65 m instead of the CSV's
+  1.0 m x 2.5 m) and buses (2.6 m x 12 m instead of 4.0 m x 12.5 m).
 - `tools/plot_iitd_sites.py`: raw positions, carriageway bands and the
   estimated roads of the IIT Delhi sites
   (`docs/india/figures/phase1_sites_raw.png`).

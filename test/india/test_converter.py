@@ -171,3 +171,11 @@ def test_original_verifier_runs_on_converted_scenario(written):
     # the right spread over the whole road within the horizon; the check must
     # run, its result is the lane-less freeze that per-type SPOT addresses
     assert isinstance(statuses[True], VerificationStatus)
+
+
+def test_class_size_replaces_csv_box_for_autos(carriageway):
+    # the CSV gives autos a 1.0 m x 2.5 m box; the class map uses 1.3 m x 2.65 m
+    auto = carriageway.pieces[carriageway.pieces["type"] == "Tuk-Tuk"].iloc[0]
+    assert (auto["w"], auto["l"]) == (1.3, 2.65)
+    car = carriageway.pieces[carriageway.pieces["type"] == "Car"].iloc[0]
+    assert (car["w"], car["l"]) == (2.0, 5.0)  # CSV box kept
