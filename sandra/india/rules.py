@@ -1,5 +1,6 @@
 """
-Formalisation of the Indian rules R_IN1-R_IN5 (Phase 5, C3) for ``ReachVerifier`` with ``rule_set = "india"``.
+Formalisation of the Indian rules R_IN1-R_IN5 and of follower responsibility
+(Phase 5, C3) for ``ReachVerifier`` with ``rule_set = "india"``.
 
 Predicates are taken in the strip frame of ``EgoStripNetwork`` (on the lane
 map the "strips" are the lanes):
@@ -48,6 +49,12 @@ for R_G1 with SONIA), instead of its recorded future. A ghost lies inside
 its obstacle's SPOT occupancy, so it adds nothing to the collision check.
 All predicates used here read the semantic model's vehicle predictions;
 the ghosts are added before the semantic model is built.
+
+Follower responsibility (``follower_responsible``): a road user fully behind
+the ego vehicle at the initial time is responsible for not hitting it
+(17(1), 14(1)); its predicted occupancy is cut out of the band of the ego
+vehicle's current strips. A strip or lane change into the follower's
+possible positions remains unsafe.
 """
 
 import copy
@@ -63,6 +70,8 @@ from commonroad.scenario.obstacle import DynamicObstacle, ObstacleType
 from commonroad.scenario.state import CustomState
 from commonroad.scenario.trajectory import Trajectory
 from shapely.affinity import translate
+from shapely.geometry import MultiPolygon
+from shapely.geometry import Polygon as ShapelyPolygon
 from shapely.ops import unary_union
 
 from sandra.rules import IndianRule
@@ -104,6 +113,18 @@ def _shapely(shape):
     return shape.shapely_object
 
 
+def _to_commonroad(geometry):
+    """Shapely (Multi)Polygon -> commonroad Polygon / ShapeGroup; None if empty."""
+    if geometry.is_empty:
+        return None
+    parts = list(geometry.geoms) if isinstance(geometry, MultiPolygon) else [geometry]
+    parts = [p for p in parts if isinstance(p, ShapelyPolygon) and p.area > 1e-6]
+    if not parts:
+        return None
+    polygons = [Polygon(np.asarray(p.exterior.coords)[:-1]) for p in parts]
+    return polygons[0] if len(polygons) == 1 else ShapeGroup(polygons)
+
+
 def initial_footprint(obstacle) -> np.ndarray:
     """Vertices of the obstacle's footprint at its initial state."""
     state = obstacle.initial_state
@@ -143,6 +164,29 @@ def widen(shape, d: float, normal: np.ndarray):
     return widened[0] if len(widened) == 1 else ShapeGroup(widened)
 
 
+def clip_prediction(obstacle, band, steps: int) -> int:
+    """Replace the obstacle's prediction by its occupancy outside ``band``
+    (a shapely geometry) for time steps 1..steps; returns the number of
+    steps whose occupancy was cut."""
+    occupancies, cut = [], 0
+    for t in range(1, steps + 1):
+        occupancy = obstacle.occupancy_at_time(t)
+        if occupancy is None:
+            continue
+        geometry = _shapely(occupancy.shape)
+        if geometry.intersects(band):
+            cut += 1
+            shape = _to_commonroad(geometry.difference(band))
+            if shape is None:
+                continue
+        else:
+            shape = occupancy.shape
+        occupancies.append(Occupancy(t, shape))
+    # entirely inside the band: nothing left to avoid after the initial time
+    obstacle.prediction = SetBasedPrediction(occupancies[0].time_step, occupancies) if occupancies else None
+    return cut
+
+
 def make_ghost(obstacle, steps: int, dt: float) -> DynamicObstacle:
     """Constant-velocity copy of an obstacle, for the rule predicates."""
     state = obstacle.initial_state
@@ -166,7 +210,9 @@ class RuleTargets:
 
     leader: Optional[int] = None  # real obstacle id
     to_pass: List[int] = field(default_factory=list)  # real ids, nearest first
+    followers: List[int] = field(default_factory=list)  # real ids fully behind the ego vehicle
     right_strips: List[int] = field(default_factory=list)  # lanelet ids right of the left portion
+    band: List[int] = field(default_factory=list)  # lanelet ids of the ego vehicle's strips
 
 
 def select_targets(frame, ego_state, ego_length: float, obstacles, config) -> RuleTargets:
@@ -177,7 +223,7 @@ def select_targets(frame, ego_state, ego_length: float, obstacles, config) -> Ru
     first, last = frame.occupied_index
     band_lo, band_hi = frame.bounds[first], frame.bounds[last + 1]
 
-    leaders, passing = [], []
+    leaders, passing, followers = [], [], []
     for obstacle in obstacles:
         if obstacle.initial_state.time_step != ego_state.time_step:
             continue
@@ -185,7 +231,8 @@ def select_targets(frame, ego_state, ego_length: float, obstacles, config) -> Ru
         if sd is None:
             continue
         s_min, s_max, d_min, d_max = sd
-        if s_max < ego_rear:  # behind the ego vehicle
+        if s_max < ego_rear:
+            followers.append(obstacle.obstacle_id)
             continue
         if obstacle.obstacle_type == ObstacleType.PEDESTRIAN:
             continue
@@ -203,7 +250,9 @@ def select_targets(frame, ego_state, ego_length: float, obstacles, config) -> Ru
     return RuleTargets(
         leader=min(leaders)[1] if leaders else None,
         to_pass=[i for _, i in sorted(passing)[:config.rule_max_targets]],
+        followers=followers,
         right_strips=[sid for sid, left in zip(frame.strip_ids, frame.bounds[1:]) if left <= start + 1e-6],
+        band=frame.occupied,
     )
 
 
@@ -222,6 +271,7 @@ class IndiaRuleContext:
         self._originals = None  # obstacle id -> (shape, prediction) while R_IN2 widens them
         self._default_v_lon_max = None
         self._speed_active = False
+        self.followers_clipped = None
 
     @classmethod
     def build(cls, scenario, ego_state, ego_length: float, frame, config, classes: Dict[int, str],
@@ -322,3 +372,15 @@ class IndiaRuleContext:
             obstacle.prediction = SetBasedPrediction(
                 prediction.initial_time_step,
                 [Occupancy(o.time_step, widen(o.shape, d, self.normal)) for o in prediction.occupancy_set])
+
+    def clip_followers(self, scenario, lanelet_network, steps: int, phantom_ids=()) -> Dict[int, int]:
+        """Follower responsibility: cut the followers' occupancy out of the ego vehicle's strip band."""
+        band = unary_union([lanelet_network.find_lanelet_by_id(lid).polygon.shapely_object
+                            for lid in self.targets.band])
+        clipped = {}
+        for obstacle_id in list(self.targets.followers) + list(phantom_ids):
+            obstacle = scenario.obstacle_by_id(obstacle_id)
+            if obstacle is not None and obstacle.prediction is not None:
+                clipped[obstacle_id] = clip_prediction(obstacle, band, steps)
+        self.followers_clipped = clipped
+        return clipped

@@ -123,6 +123,11 @@ All notable changes to this fork are documented here. The format follows
   longitudinal frame is offset by the reference-path extension and whose
   safe distance uses the action-restricted deceleration. Under per-type
   SPOT the rule targets are constant-velocity "rule ghosts".
+- `SanDRAConfiguration.follower_responsible` (default off): road users fully
+  behind the ego vehicle at the initial time, including entry phantoms, are
+  responsible for not hitting it (17(1), 14(1)). Their predicted occupancy
+  is cut out of the band of the ego vehicle's current strips; moving into
+  their possible positions stays unsafe.
 - `tools/calibrate_clearance.py` and the `lateral_clearance` entry of
   `data/calibration/limits.json`: lateral clearance d(v, type) that car
   drivers keep to the nearest road user beside them (p5 per speed bin and

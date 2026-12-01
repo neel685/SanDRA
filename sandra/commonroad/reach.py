@@ -122,7 +122,7 @@ class ReachVerifier(VerifierBase):
             self.reach_config.semantic_model.buffer_polygon = 0.0
         # Indian rules (rule_set = "india"): targets and rule ghosts must exist before the semantic model
         self.india_rules = None
-        if self.sandra_config.rule_set == "india":
+        if self.sandra_config.rule_set == "india" or self.sandra_config.follower_responsible:
             self.india_rules = self._build_india_rules()
         self.semantic_model = SemanticModel(self.reach_config)
         rule_interface = TrafficRuleInterface(self.reach_config, self.semantic_model)
@@ -350,6 +350,8 @@ class ReachVerifier(VerifierBase):
         if self.sandra_config.use_rules_in_reach and rules is None:
             rules = self.default_rules()
 
+        if self.sandra_config.follower_responsible and not self.sandra_config.use_sonia:
+            self._clip_followers()
         if self.sandra_config.use_sonia:
             return self.verify_sonia(actions, rules, only_in_lane)
         else:
@@ -547,6 +549,11 @@ class ReachVerifier(VerifierBase):
                                                          predicted.obstacle_shape, state, predicted.prediction))
                 else:
                     scenario.obstacle_by_id(obstacle_id).prediction = predicted.prediction
+        clipped = {}
+        if config.follower_responsible:
+            relevant_phantoms = [p.obstacle_id for p in phantoms
+                                 if scenario.obstacle_by_id(p.obstacle_id) is not None]
+            clipped = self._clip_followers(phantom_ids=relevant_phantoms)
         return {
             "obstacles": len(present) + len(late),
             "present": len(present),
@@ -557,10 +564,11 @@ class ReachVerifier(VerifierBase):
             "filtered": len(filtered),
             "level": level,
             "spot_seconds": spot_seconds,
+            "followers_clipped": len(clipped),
         }
 
     # ------------------------------------------------------------------ #
-    # Indian rules (Phase 5, C3)
+    # Indian rules and rule priority (Phase 5, C3/C4)
     def default_rules(self) -> list:
         if self.sandra_config.rule_set == "india":
             return list(INDIAN_RULES)
@@ -585,6 +593,13 @@ class ReachVerifier(VerifierBase):
         ego = self.reach_config.vehicle.ego
         return IndiaRuleContext.build(scenario, self.initial_state, ego.length, frame, config, classes,
                                       limits_file, use_ghosts, config.h + 1, ego.a_lon_min, ego.t_react)
+
+    def _clip_followers(self, phantom_ids=()) -> dict:
+        """Follower responsibility, once per verifier (after the prediction)."""
+        if self.india_rules.followers_clipped is None:
+            self.india_rules.clip_followers(self.reach_config.scenario, self.scenario.lanelet_network,
+                                            self.sandra_config.h + 1, phantom_ids)
+        return self.india_rules.followers_clipped
 
     def extract_corridor(self):
         # todo: goal shape?

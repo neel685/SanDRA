@@ -1,4 +1,5 @@
-"""Tests of the Indian rules R_IN1-R_IN5 (Phase 5, C3) on synthetic strip-map scenarios."""
+"""Tests of the Indian rules R_IN1-R_IN5 and follower responsibility (Phase 5, C3) on synthetic
+strip-map scenarios."""
 
 import contextlib
 import io
@@ -79,7 +80,7 @@ def test_rule_table_and_relaxation_order():
 
 def test_defaults_keep_the_original_rules():
     config = SanDRAConfiguration()
-    assert config.rule_set == "interstate"
+    assert config.rule_set == "interstate" and not config.follower_responsible
     assert is_ghost(GHOST_ID_OFFSET + 1005) and not is_ghost(1005) and not is_ghost(900000)
 
 
@@ -154,6 +155,18 @@ def test_rin5_keep_left(tmp_path):
     path = _write(tmp_path, (40.0, 6.0, 8.0), [])
     verifier, _ = _verifier(path, _config())
     assert verifier.india_rules.targets.right_strips == [1, 2, 3, 4]
+
+
+def test_follower_responsibility_with_per_type_spot(tmp_path):
+    # a faster car 10 m behind in the ego vehicle's strips (no entry zone)
+    path = _write(tmp_path, (100.0, 3.5, 8.0), [(1001, 85.0, 3.5, 15.0, ObstacleType.CAR, 5.0, 2.0)])
+    base = dict(use_sonia=True, spot_per_type=True, spot_entry_zone=0.0, use_rules_in_reach=False)
+    verifier, _ = _verifier(path, _config(**base))
+    assert not _safe(verifier, [L.KEEP, S.KEEP_STRIPS], [])
+    verifier, _ = _verifier(path, _config(follower_responsible=True, **base))
+    assert verifier.india_rules.targets.followers == [1001]
+    assert _safe(verifier, [L.KEEP, S.KEEP_STRIPS], [])
+    assert verifier.india_rules.followers_clipped[1001] > 0
 
 
 def test_rule_ghosts_under_per_type_spot(tmp_path):
