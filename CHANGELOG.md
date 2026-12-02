@@ -180,6 +180,8 @@ All notable changes to this fork are documented here. The format follows
   footprints over the verification horizon with the verifier's containment
   meaning; KEEP_STRIPS, then the smallest shift, then ENTER_GAP if several
   hold (all are listed). `TrajectoryLabeler` is unchanged.
+- `tools/containment_cost.py`: verification time of the strip action
+  encodings (`strip_containment` on/off), alternating per pair.
 - `tools/label_eval.py`: strip action labels of the recorded ego trajectories
   of the held-out scenarios and whether the labelled pair verifies, per
   setting (`docs/india/tables/phase6_labels.md`).
