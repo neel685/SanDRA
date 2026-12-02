@@ -259,3 +259,98 @@ class ReachSetLabeler(LabelerBase):
         ]
 
         return top_action_list
+
+
+class StripTrajectoryLabeler(TrajectoryLabeler):
+    """Labels a recorded trajectory with strip actions (lane-less traffic,
+    Phase 6, C5), the ground truth for top-k accuracy on strip maps.
+
+    The longitudinal label is TrajectoryLabeler's rule over the same
+    horizon. The lateral label
+    evaluates the strip action formulas of ``EgoStripNetwork`` on the
+    recorded footprints of the first ``horizon`` steps (default
+    ``config.h``, the verification horizon), with the meaning the verifier
+    gives them under ``strip_containment``: KEEP_STRIPS = G(within the
+    occupied strips), SHIFT_*_k / ENTER_GAP = FG(within the shifted strips /
+    the gap's strips), where "within S" means the footprint touches no strip
+    outside S. On a finite trace FG holds iff the last state satisfies it.
+
+    Several actions can hold (a small move within the occupied strips is
+    KEEP_STRIPS; a gap can coincide with a shift). The label is the first
+    in ``PRIORITY`` order: KEEP_STRIPS, the smallest shift (left first),
+    ENTER_GAP; ``satisfied`` lists all of them. LateralAction.UNKNOWN if
+    none holds.
+    """
+
+    def __init__(self, config: SanDRAConfiguration, scenario: Scenario, horizon: int = None, tol: float = 1e-3):
+        super().__init__(config, scenario)
+        self.horizon = config.h if horizon is None else horizon
+        self.tol = tol
+
+    @staticmethod
+    def priority(actions) -> list:
+        from sandra.actions import StripLateralAction
+
+        rank = {StripLateralAction.KEEP_STRIPS: (0, 0), StripLateralAction.ENTER_GAP: (2, 0)}
+        return sorted(actions, key=lambda a: rank.get(a, (1, abs(a.shift), a.shift < 0)))
+
+    def touched_strips(self, obstacle: DynamicObstacle, strip_network) -> List[List[int]]:
+        """Strips the obstacle's footprint touches at time steps 0..horizon."""
+        net = strip_network
+        states = [obstacle.initial_state] + list(obstacle.prediction.trajectory.state_list)
+        touched = []
+        for state in states[: self.horizon + 1]:
+            vertices = obstacle.obstacle_shape.rotate_translate_local(
+                np.asarray(state.position), state.orientation).vertices
+            d = []
+            for x, y in np.asarray(vertices):
+                try:
+                    d.append(net.lane.clcs.convert_to_curvilinear_coords(x, y)[1])
+                except Exception:  # outside the projection domain
+                    pass
+            if not d:
+                touched.append(None)
+                continue
+            first, last = net._index_range(net.bounds, min(d), max(d), self.tol)
+            touched.append(net.strip_ids[first:last + 1])
+        return touched
+
+    def satisfied_strip_actions(self, obstacle: DynamicObstacle, strip_network) -> list:
+        from sandra.actions import StripLateralAction
+
+        touched = [t for t in self.touched_strips(obstacle, strip_network) if t is not None]
+        if not touched:
+            return []
+        satisfied = []
+        for action in strip_network.available_actions():
+            strips = set(strip_network.footprint_strips_for(action) or [])
+            if action == StripLateralAction.KEEP_STRIPS:
+                holds = all(set(t) <= strips for t in touched)
+            else:
+                holds = set(touched[-1]) <= strips
+            if holds:
+                satisfied.append(action)
+        return self.priority(satisfied)
+
+    def longitudinal_label(self, obstacle: DynamicObstacle) -> LongitudinalAction:
+        """TrajectoryLabeler's rule (STOP at the end, else the mean acceleration
+        against a_lim) over the first ``horizon`` steps; the states are not
+        changed."""
+        states = ([obstacle.initial_state] + list(obstacle.prediction.trajectory.state_list))[: self.horizon + 1]
+        if len(states) < 2:
+            return LongitudinalAction.UNKNOWN
+        if abs(states[-1].velocity) <= self.config.v_err:
+            return LongitudinalAction.STOP
+        mean = float(np.mean(np.diff([s.velocity for s in states]) / self.scenario.dt))
+        if mean > self.config.a_lim:
+            return LongitudinalAction.ACCELERATE
+        if mean < -self.config.a_lim:
+            return LongitudinalAction.DECELERATE
+        return LongitudinalAction.KEEP
+
+    def lateral_label(self, obstacle: DynamicObstacle, strip_network):
+        satisfied = self.satisfied_strip_actions(obstacle, strip_network)
+        return satisfied[0] if satisfied else LateralAction.UNKNOWN
+
+    def label(self, obstacle: DynamicObstacle, strip_network) -> List[List]:
+        return [[self.longitudinal_label(obstacle), self.lateral_label(obstacle, strip_network)]]

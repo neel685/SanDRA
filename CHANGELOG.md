@@ -160,6 +160,12 @@ All notable changes to this fork are documented here. The format follows
   drivers keep to the nearest road user beside them (p5 per speed bin and
   neighbour class, IIT Delhi training split), for rule R_IN2
   (`docs/india/tables/phase5_clearance.md`).
+- `sandra.labeler.StripTrajectoryLabeler`: labels a recorded trajectory with
+  a (longitudinal, strip) action pair, the ground truth for top-k accuracy on
+  strip maps. The strip action formulas are evaluated on the recorded
+  footprints over the verification horizon with the verifier's containment
+  meaning; KEEP_STRIPS, then the smallest shift, then ENTER_GAP if several
+  hold (all are listed). `TrajectoryLabeler` is unchanged.
 - `tools/rules_eval.py`: R_IN1–R_IN5 one by one and in the cumulative sets
   of rule priority relaxation, with and without follower responsibility, on
   held-out scenarios (`docs/india/tables/phase5_rules_eval.md`). Every
