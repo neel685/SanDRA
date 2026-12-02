@@ -144,3 +144,39 @@ def test_strip_regions_have_no_holes():
     assert verifier.reach_config.semantic_model.buffer_polygon == 0.0
     assert verifier.verify([LongitudinalAction.DECELERATE, S.KEEP_STRIPS]).value == "safe"
     assert SanDRAConfiguration().use_strips is False  # original regions otherwise
+
+
+def test_containment_formulas():
+    # 6 strips of 1 m, ego footprint 1.5-3.5 m: strips 2-4
+    net = _network(2.5, containment=True)
+    fake = types.SimpleNamespace(ego_strip_network=net,
+                                 _format_lanelet_clause=ReachVerifier._format_lanelet_clause)
+    assert ReachVerifier.parse_action(fake, S.KEEP_STRIPS) == \
+        "LTL G (!InLanelet_1 & !InLanelet_5 & !InLanelet_6)"
+    assert ReachVerifier.parse_action(fake, S.SHIFT_LEFT_1) == \
+        "LTL FG (!InLanelet_1 & !InLanelet_2 & !InLanelet_6)"
+    # a shift clipped at the road edge to fewer strips than the ego width is not available
+    edge = _network(3.8, containment=True, max_shift_k=3)  # strips 3-5
+    assert edge.shifted(2) == [5, 6]  # 2 m: the ego vehicle fits
+    assert edge.shifted(3) is None  # 1 m strip left
+    assert _network(3.8, max_shift_k=3).shifted(3) == [6]  # Phase 4 encoding: available
+    # ENTER_GAP: the footprint stays within the whole gap
+    blocking = [_obstacle(10, 50.0, 0.5, width=1.0), _obstacle(11, 50.0, 2.5, width=1.0)]
+    gap_net = _network(1.0, blocking, width=8.0, count=8, containment=True)
+    gap = gap_net.target_gap
+    assert gap is not None and gap_net.footprint_strips_for(S.ENTER_GAP) == gap.strip_ids
+
+
+def test_containment_forces_the_shift(tmp_path):
+    """A shift is no longer satisfied by staying in the current strips."""
+    import sys
+    sys.path.insert(0, HERE)
+    from test_india_rules import _config, _safe, _verifier, _write
+
+    path = _write(tmp_path, (40.0, 3.5, 8.0), [])
+    verifier, _ = _verifier(path, _config(rule_set="interstate"))
+    both = [LongitudinalAction.KEEP, S.SHIFT_LEFT_2, S.KEEP_STRIPS]
+    assert _safe(verifier, [LongitudinalAction.KEEP, S.SHIFT_LEFT_2], [])
+    assert not _safe(verifier, both, [])
+    verifier, _ = _verifier(path, _config(rule_set="interstate", strip_containment=False))
+    assert _safe(verifier, both, [])  # Phase 4 encoding: a shift holds without moving

@@ -47,6 +47,9 @@ class SanDRAConfiguration:
     use_strips: bool = False  # strip map with KEEP_STRIPS / SHIFT_LEFT|RIGHT_k / ENTER_GAP
     strip_width: float = 1.0  # [m], width of the strips of converted scenarios
     max_shift_k: int = 2  # largest k of SHIFT_LEFT_k / SHIFT_RIGHT_k (at most 3)
+    # strip actions keep the ego footprint within their strip set (no other strip touched);
+    # False: Phase 4 encoding, footprint touches the set (a shift then holds without moving)
+    strip_containment: bool = True
     # Per-type set-based prediction (Phase 3, C2), used with use_sonia = True:
     spot_per_type: bool = False  # calibrated limits per vehicle class instead of one shared setting
     limits_file: str = "data/calibration/limits.json"  # relative to the project root, or absolute

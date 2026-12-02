@@ -253,11 +253,19 @@ class ReachVerifier(VerifierBase):
         elif isinstance(action, StripLateralAction):
             if self.ego_strip_network is None:
                 raise AssertionError(f"Strip action {action} needs an ego strip network")
-            strip_ids = self.ego_strip_network.strips_for(action)
+            net = self.ego_strip_network
+            strip_ids = net.footprint_strips_for(action) if net.containment else net.strips_for(action)
             if not strip_ids:
                 raise AssertionError(f"Strip action {action} is not available here")
             placeholder = ActionLTL[action.name].value.split("(")[1].rstrip(")")
-            return ActionLTL.from_action(action).replace(placeholder, self._format_lanelet_clause(strip_ids))
+            if net.containment:  # footprint within the set: no other strip touched
+                outside = net.complement(strip_ids)
+                if not outside:
+                    return "LTL true"
+                clause = " & ".join(f"!InLanelet_{lid}" for lid in outside)
+            else:
+                clause = self._format_lanelet_clause(strip_ids)
+            return ActionLTL.from_action(action).replace(placeholder, clause)
 
         elif action is None:
             return "LTL true"

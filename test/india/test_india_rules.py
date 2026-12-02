@@ -160,8 +160,8 @@ def test_rin5_keep_left(tmp_path):
     assert net.occupied == [3, 4, 5]
     assert verifier.india_rules.targets.right_strips == [1, 2]
     assert verifier.india_rules.formula(R.RIN_5) == "LTL G ((!InLanelet_1 & !InLanelet_2))"
-    assert _safe(verifier, [L.KEEP, S.SHIFT_RIGHT_3], [])
-    assert not _safe(verifier, [L.KEEP, S.SHIFT_RIGHT_3], [R.RIN_5])
+    assert _safe(verifier, [L.KEEP, S.SHIFT_RIGHT_2], [])  # footprint within strips 1-3
+    assert not _safe(verifier, [L.KEEP, S.SHIFT_RIGHT_2], [R.RIN_5])
     assert _safe(verifier, [L.KEEP, S.SHIFT_LEFT_1], [R.RIN_5])
     # in the left half the portion is the left half of the road
     path = _write(tmp_path, (40.0, 6.0, 8.0), [])

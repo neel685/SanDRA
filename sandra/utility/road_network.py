@@ -372,11 +372,19 @@ class EgoStripNetwork:
       ego vehicle's length plus a look-ahead, at least ego width + margin
       wide; ``target_gap`` is the nearest one the ego vehicle is not already
       centred in (ENTER_GAP).
+
+    reach-semantic's ``InLanelet_i`` holds as soon as the ego footprint
+    touches strip i. With ``containment`` (``strip_containment``) an action
+    keeps the footprint within its strip set (``footprint_strips_for``: no
+    other strip touched; for ENTER_GAP the gap's strips), and a shift
+    clipped at the road edge to fewer strips than the ego width is not
+    available. Without it the action's set is a disjunction of touched
+    strips (Phase 4 encoding), which a shift satisfies without moving.
     """
 
     def __init__(self, strips: List[Lanelet], bounds: np.ndarray, ego_d: Tuple[float, float],
                  occupied_index: Tuple[int, int], centre_index: int, gaps: List["StripGap"],
-                 lane: Lane, max_shift_k: int = 2):
+                 lane: Lane, max_shift_k: int = 2, containment: bool = False):
         self.strips = strips
         self.strip_ids = [s.lanelet_id for s in strips]
         self.bounds = bounds  # len(strips) + 1 lateral boundaries, right to left
@@ -386,6 +394,7 @@ class EgoStripNetwork:
         self.gaps = gaps
         self.lane = lane
         self.max_shift_k = max_shift_k
+        self.containment = containment
 
     # ------------------------------------------------------------------ #
     @classmethod
@@ -401,6 +410,7 @@ class EgoStripNetwork:
         lookahead_time: float = 2.0,
         lookahead_min: float = 10.0,
         tol: float = 1e-3,
+        containment: bool = False,
     ) -> "EgoStripNetwork":
         position = np.asarray(ego_state.position, dtype=float)
         ids = lanelet_network.find_lanelet_by_position([position])[0]
@@ -463,7 +473,7 @@ class EgoStripNetwork:
                     gaps.append(StripGap([s.lanelet_id for s in strips[start:i]], d_min, d_max,
                                          [s.lanelet_id for s in strips[first:last + 1]]))
                 start = None
-        return cls(strips, bounds, ego_d, occupied, centre_index, gaps, lane, max_shift_k)
+        return cls(strips, bounds, ego_d, occupied, centre_index, gaps, lane, max_shift_k, containment)
 
     @staticmethod
     def _lateral(clcs, vertices: np.ndarray, s_ref: float) -> float:
@@ -509,6 +519,9 @@ class EgoStripNetwork:
             return None
         if (k > 0 and new_last <= last) or (k < 0 and new_first >= first):
             return None  # nothing beyond the current set: the shift would leave the road
+        if self.containment and (self.bounds[new_last + 1] - self.bounds[new_first]
+                                 < self.ego_d[1] - self.ego_d[0] - 1e-6):
+            return None  # clipped to fewer strips than the ego vehicle needs
         return self.strip_ids[new_first:new_last + 1]
 
     @property
@@ -531,6 +544,20 @@ class EgoStripNetwork:
         if abs(action.shift) > self.max_shift_k:
             return None
         return self.shifted(action.shift)
+
+    def footprint_strips_for(self, action) -> Optional[List[int]]:
+        """Strips the ego footprint must stay within under ``containment``
+        (ENTER_GAP: the whole gap), or None if the action is not available."""
+        from sandra.actions import StripLateralAction
+
+        if action == StripLateralAction.ENTER_GAP:
+            gap = self.target_gap
+            return gap.strip_ids if gap else None
+        return self.strips_for(action)
+
+    def complement(self, strip_ids: List[int]) -> List[int]:
+        """Strips of the road not in ``strip_ids``."""
+        return [i for i in self.strip_ids if i not in strip_ids]
 
     def available_actions(self) -> list:
         from sandra.actions import StripLateralAction

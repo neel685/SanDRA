@@ -24,7 +24,8 @@ def build_strip_network(scenario, planning_problem, config: SanDRAConfiguration)
                      else (config.length, config.width))
     others = [o for o in scenario.dynamic_obstacles if ego is None or o.obstacle_id != ego.obstacle_id]
     return EgoStripNetwork.from_scenario(scenario.lanelet_network, planning_problem.initial_state, length, width,
-                                         others, max_shift_k=config.max_shift_k)
+                                         others, max_shift_k=config.max_shift_k,
+                                         containment=config.strip_containment)
 
 
 def build_pipeline(

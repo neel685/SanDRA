@@ -21,6 +21,16 @@ All notable changes to this fork are documented here. The format follows
   box is cut at the edge of the camera view, which appeared as braking of up
   to 11 m/s² just before vehicles left the view. The calibration uses the
   same trimming.
+- Strip actions keep the ego footprint within their strip set
+  (`SanDRAConfiguration.strip_containment`, default on). reach-semantic's
+  `InLanelet_i` holds as soon as the footprint touches strip i, so the
+  Phase 4 disjunctions were satisfied by any trajectory that touched one
+  strip of the set: a car spanning strips 3–5 satisfied SHIFT_LEFT_2
+  ([5, 6, 7]) without moving, together with KEEP_STRIPS. The formulas now
+  forbid every strip outside the set (`!InLanelet_j`); ENTER_GAP uses the
+  gap's strips, and a shift clipped at the road edge to less than the ego
+  width is not available. `strip_containment = False` restores the Phase 4
+  encoding.
 - Follower responsibility no longer aborts the process: cutting followers'
   SPOT occupancies left slivers about 1 µm wide (and polygons inside geometry
   collections were lost), which reach-semantic's collision checker failed to
