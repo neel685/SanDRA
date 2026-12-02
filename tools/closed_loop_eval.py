@@ -25,7 +25,8 @@ the road edges).
 
 Experiments:
 
-* ``E0``  lane map, lane actions, default SPOT, interstate rules R_G1-R_G3;
+* ``E0``  lane map, lane actions, default SPOT (no rules in the verification: the
+          original R_G1 under SPOT only works in highway-env);
 * ``E3``  strip map, per-type SPOT, follower responsibility, no rules;
 * ``E4``  E3 with R_IN1-R_IN5;
 * ``E5``  E4 with rule priority relaxation;
@@ -74,8 +75,10 @@ HISTORY = 5
 EMERGENCY_DECEL = 6.0  # [m/s^2]
 
 EXPERIMENTS = {
-    "E0": dict(map="lanes", use_sonia=True, spot_per_type=False, h=8, rule_set="interstate",
-               use_rules_in_reach=True),
+    # original SanDRA: lane map, default SPOT. Its R_G1 under set-based prediction (ReachVerifier.parse_traffic_rule)
+    # needs highway-env's phantom vehicle 85748 and raises on every other scenario, so the rules are not verified
+    # (use_rules_in_reach off, the original default); the monitor still measures R_IN compliance.
+    "E0": dict(map="lanes", use_sonia=True, spot_per_type=False, h=8),
     "E3": dict(map="strips", use_sonia=True, spot_per_type=True, h=8, follower_responsible=True),
     "E4": dict(map="strips", use_sonia=True, spot_per_type=True, h=8, follower_responsible=True,
                rule_set="india", use_rules_in_reach=True),

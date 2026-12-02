@@ -226,7 +226,9 @@ All notable changes to this fork are documented here. The format follows
   of the replay. Fail-safe: the corridor of (decelerate, keep), else
   emergency braking along the road with the footprint kept within the road
   edges. Experiments E0, E3, E4, E5, B1 (unverified) and B2
-  (random ranking); R_IN robustness is monitored for all of them. The
+  (random ranking); R_IN robustness is monitored for all of them. E0 verifies
+  without rules: the original R_G1 under set-based prediction needs
+  highway-env's phantom vehicle (id 85748) and raises on other scenarios. The
   planner's own collision check (which rejects samples inside the corridor
   under set-based occupancies), its worker processes (which cannot pickle
   the corridor) and its 10-step standstill lookahead (beyond h = 8) are
