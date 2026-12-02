@@ -206,3 +206,11 @@ All notable changes to this fork are documented here. The format follows
   safe distance, lateral gap minus the calibrated clearance, speed limit
   minus speed, passing side, distance to the keep-left portion). The
   robustness of G(rule) over a run is the minimum over its steps.
+- `tools/open_loop_eval.py`: open-loop evaluation (Phase 7, Level 1) on
+  held-out scenarios converted with dt = 0.04 s (h = 25, k = 3, the MONA
+  protocol of `batch_labelling`). Three resumable stages: `prepare` (prompts
+  of every prompt variant and the trajectory labels on both maps), `llm`
+  (parallel worker processes, repetitions) and `verify` (one row per
+  scenario, experiment and repetition with `Safe_Top1`, `Safe_TopK`,
+  `Match_Top1`, `Match_TopK`, plus `Safe_TopK_FS`). Experiments E0, E1, E4,
+  E5, B1, B2 and the prompt ablations; each scenario runs in a child process.
