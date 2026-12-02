@@ -544,7 +544,7 @@ Phase 4 re-run (60 held-out scenarios, strip map, strip actions;
 | 1.0 m | most-likely | 100 % → 100 % | 15.5 → 15.2 |
 | 1.0 m | per-type | 68.3 % → 70.0 % | 8.2 → 7.6 |
 | 1.5 m | per-type | 68.3 % → 68.3 % | 7.6 → 6.7 (of 14.2 available: wide strips leave fewer shifts that fit at the road edge) |
-| 0.7 m | per-type | 68.3 % → pending | 8.6 → pending (re-run of the Noida sites still running) |
+| 0.7 m | per-type | 68.3 % → 66.7 % | 8.6 → 7.9 |
 
 The Phase 4 conclusions hold: strip actions give about 70 % more safe options
 than lane actions under per-type SPOT (7.6 vs 4.5) and every strip action is used;
