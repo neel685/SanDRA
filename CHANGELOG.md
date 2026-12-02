@@ -250,3 +250,6 @@ All notable changes to this fork are documented here. The format follows
   and `phase7_runtime_vs_obstacles.png`: closed-loop results of E0, E3, E5, B1,
   B2 (15 runs each) and E4 (5 runs, S3). The closed-loop analysis counts
   dropped rules on the steps with a verified action only.
+- `docs/india/RESULTS.md`, Phase 7: setup, deviations, open- and closed-loop
+  results, hypotheses H1–H5 and the extension metrics; `docs/india/DEVLOG.md`,
+  2026-12-03.

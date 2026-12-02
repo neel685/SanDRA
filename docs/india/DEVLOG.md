@@ -457,3 +457,56 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
   12–15 s per call, every ranked pair a valid strip action and verified
   safe under most-likely prediction; the recorded action was in the top 3
   in 2 of 3.
+
+## 2026-12-03 — Phase 7 (evaluation)
+
+- **Scale**: the minimal design agreed on 2026-12-02 (300 open-loop scenarios, 100
+  for prompt ablations, 50 × 3 for LLM variance; closed loop 15 runs per core
+  experiment, 5 for E4 in S3, B2 LLM-free). Local qwen3:8b only.
+- **Open-loop scenarios**: `convert_iitd.py --dt 0.04 --steps 25 --goal-step 25
+  --maps strips lanes --start <train split> --stride 10` per site (63–117
+  held-out scenarios each, < 35 s per site).
+- **Runner design**: open loop in three resumable stages (prompts/labels, LLM,
+  verify), so the GPU and the CPU work at the same time; two Ollama workers in
+  parallel gave 7.5 s per query instead of 13 s. Closed loop cuts the scenario
+  at every step and runs the unchanged pipeline on it.
+- **Memory**: Ollama's server holds 8.4 GB of the 11.8 GB of WSL; run processes
+  take ~300 MB each. Six run processes plus Ollama left < 1 GB; at most 4–5 run
+  processes were kept, one LLM-free B2 worker beside them. One idle shell
+  wait loop was stopped under memory pressure; no run was affected.
+- **Bugs found while building the closed loop** (all fixed in the runner, SanDRA
+  unchanged):
+  - the original describer raises on motorcycles → `LaneDescriber` for E0;
+  - the reactive planner's collision check rejects every sample inside the
+    corridor under set-based occupancies → plan on a scenario without road users;
+  - the planner's worker processes cannot pickle reach nodes → multiproc off;
+  - standstill lookahead of 10 steps > h = 8 → capped;
+  - planner states at the rear axle (1.42 m behind the centre; first symptom:
+    the travelled distance decreased) → shifted to the centre;
+  - emergency stop along the current heading left the road (2 of 14 runs) →
+    brakes along the road.
+- **Rear hits**: the first try ended every run at the first hit from behind by a
+  recorded (non-reacting) follower (13 of 13 collisions in 18 runs). Changed to the
+  at-fault convention: rear hits are logged, the follower leaves the replay, and
+  only collisions ahead or beside end a run. All runs were restarted.
+- **E0 under SPOT with rules**: `parse_traffic_rule` builds R_G1 on obstacle 85748
+  (highway-env's phantom); on CommonRoad scenarios every verification raised and
+  E0 never verified anything. Found from E0's 100 % fail-safe rate, which looked
+  like the expected H1 result. E0 now verifies without rules; 8 E0 runs re-run.
+- **Open-loop CSV**: appending frames without a header misaligned columns when a
+  pass verified only repetitions; rows are now JSON lines, the CSV is written at
+  the end, and all 300 scenarios were verified again.
+- **Aborts**: 2 closed-loop runs (E3) aborted with reach-semantic's "Buffering
+  polygon failed" at step 21 (a SPOT occupancy the collision checker cannot
+  buffer); both were run again once.
+- **"A polygon requires at least 3 vertices"** (~29 % of reach computations in
+  the main log) is reach's way of reporting an empty set for DECELERATE near
+  standstill, not a geometry bug (checked at v0 = 0 / 0.05 / 0.3 / 1 / 3 m/s).
+- **Results in short**: open loop Safe@3 100 % on strips (E1/E5), 82.3 % with the
+  strict rules; the LLM beats random rankings on Safe@1 and Match@k; closed loop 0
+  at-fault collisions in 78 runs, E0 most often in fail-safe (35.6 %) but driving
+  furthest. Single-request LLM latency 12.3 s on the laptop GPU.
+- **Tests**: 88 passed and the 2 known `test_verifier` failures, file by file
+  (1 min). All files in one pytest process hung twice at ~80 % (once in a lock
+  wait); the hang is not in the new tests (`test/india` passes alone in 23 s).
+  `test_highenv_decider.py` (LLM calls) was not run during the evaluation.
