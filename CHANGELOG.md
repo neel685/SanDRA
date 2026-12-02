@@ -160,6 +160,18 @@ All notable changes to this fork are documented here. The format follows
   drivers keep to the nearest road user beside them (p5 per speed bin and
   neighbour class, IIT Delhi training split), for rule R_IN2
   (`docs/india/tables/phase5_clearance.md`).
+- Strip describer behind `SanDRAConfiguration.describer_mode = "strip"`
+  (default `"lane"`: `CommonRoadDescriber` as before;
+  `sandra/india/describer.py`). Road users are named by everyday type
+  (two-wheeler, auto, bus, from the class map) and described by their strips
+  relative to the ego vehicle, the longitudinal gap and the closing speed;
+  the ego description gives its strips and the free gaps, and each strip
+  action is explained with its strips. Only road users on the road at the
+  current step are described, nearest first (`describer_max_road_users`,
+  15), with a time-to-collision along the road for those sharing a strip.
+  The output schema is unchanged. With `rule_set = "india"` the traffic-rule
+  prompt (both describer modes) lists R_IN1–R_IN5 with the speed limit and the
+  calibrated clearances at the ego vehicle's speed.
 - `sandra.labeler.StripTrajectoryLabeler`: labels a recorded trajectory with
   a (longitudinal, strip) action pair, the ground truth for top-k accuracy on
   strip maps. The strip action formulas are evaluated on the recorded

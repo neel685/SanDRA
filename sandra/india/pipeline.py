@@ -32,8 +32,15 @@ def build_pipeline(
     scenario_path: str, config: SanDRAConfiguration, verbose: bool = False
 ) -> Tuple[CommonRoadDescriber, ReachVerifier, Optional[EgoStripNetwork]]:
     scenario, planning_problem = extract_scenario_and_planning_problem(scenario_path)
-    describer = CommonRoadDescriber(scenario, planning_problem, 0, config,
-                                    role="Don't change the lanes too often. ", scenario_type="highway")
+    if config.describer_mode == "strip":
+        from sandra.india import set_based
+        from sandra.india.describer import StripDescriber
+
+        describer = StripDescriber(scenario, planning_problem, 0, config, role="Don't shift strips too often. ",
+                                   scenario_meta=set_based.load_meta(scenario_path))
+    else:
+        describer = CommonRoadDescriber(scenario, planning_problem, 0, config,
+                                        role="Don't change the lanes too often. ", scenario_type="highway")
     road_network = RoadNetwork.from_lanelet_network_and_position(
         scenario.lanelet_network, planning_problem.initial_state.position,
         consider_reversed=True, consider_incoming=True)

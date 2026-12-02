@@ -143,6 +143,11 @@ class CommonRoadDescriber(DescriberBase):
 
     def _describe_traffic_rules(self) -> str:
         """Concrete German traffic rule descriptions."""
+        if getattr(self.config, "rule_set", "interstate") == "india":  # lane-less Indian traffic (Phase 6)
+            from sandra.india.describer import class_names, indian_rules_description
+
+            return indian_rules_description(self.config, float(self.ego_state.velocity), class_names(),
+                                            self.velocity_descr)
         traffic_rules_description = (
             f"Please adhere to the traffic regulations in {self.country}:"
         )

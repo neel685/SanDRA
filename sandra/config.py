@@ -57,6 +57,8 @@ class SanDRAConfiguration:
     spot_safe_distance: bool = False  # SPOT's M3 (others keep a safe distance to the ego); off: Phase 2 coverage
     spot_entry_zone: float = 15.0  # [m] unobserved zone at the road start covered by phantoms; 0 = none
     # Indian traffic rules and priority relaxation (Phase 5, C3/C4), used with use_rules_in_reach:
+    describer_mode: str = "lane"  # "strip": sandra.india.describer.StripDescriber (strips, road-user types)
+    describer_max_road_users: int = 15  # strip describer: nearest road users described
     rule_set: str = "interstate"  # "india": R_IN1-R_IN5 (sandra.rules.IndianRule) instead of R_G1-R_G3
     rule_priority: bool = False  # drop rules (convenience first) until a candidate verifies; never collisions
     follower_responsible: bool = False  # vehicles fully behind the ego must avoid it within its strips
