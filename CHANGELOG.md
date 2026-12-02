@@ -201,3 +201,8 @@ All notable changes to this fork are documented here. The format follows
   map of converted Indian scenarios (baseline E0). The original raises on
   motorcycles; they are described like the other vehicles. Everything else
   is inherited, and `CommonRoadDescriber` is unchanged.
+- `sandra.india.monitor.RuleMonitor`: robustness of R_IN1–R_IN5 at one step
+  of an executed trajectory, in the strip frame (gap to the leader minus the
+  safe distance, lateral gap minus the calibrated clearance, speed limit
+  minus speed, passing side, distance to the keep-left portion). The
+  robustness of G(rule) over a run is the minimum over its steps.
