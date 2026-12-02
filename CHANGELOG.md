@@ -214,3 +214,19 @@ All notable changes to this fork are documented here. The format follows
   scenario, experiment and repetition with `Safe_Top1`, `Safe_TopK`,
   `Match_Top1`, `Match_TopK`, plus `Safe_TopK_FS`). Experiments E0, E1, E4,
   E5, B1, B2 and the prompt ablations; each scenario runs in a child process.
+- `tools/closed_loop_eval.py`: non-reactive closed-loop evaluation (Phase 7,
+  Level 2). The ego vehicle executes SanDRA decisions through
+  `sandra.commonroad.plan.ReactivePlanner` in the driving corridor of the
+  verified action; the other road users replay their recordings (dt = 0.2 s,
+  30 decisions, k = 3, 5 past actions, h = 8 under set-based prediction). At
+  every step the scenario is cut at the current time, the pipeline is built
+  on it, and collisions are checked with the drivability checker. A
+  collision with a road user ahead or beside ends the run; a recorded
+  follower that runs into the ego vehicle from behind is logged and taken out
+  of the replay. Fail-safe: the corridor of (decelerate, keep), else
+  emergency braking. Experiments E0, E3, E4, E5, B1 (unverified) and B2
+  (random ranking); R_IN robustness is monitored for all of them. The
+  planner's own collision check (which rejects samples inside the corridor
+  under set-based occupancies), its worker processes (which cannot pickle
+  the corridor) and its 10-step standstill lookahead (beyond h = 8) are
+  bypassed; its rear-axle states are shifted to the vehicle centre.

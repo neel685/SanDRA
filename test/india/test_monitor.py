@@ -1,10 +1,11 @@
-"""Tests of the R_IN trace monitor (Phase 7)."""
+"""Tests of the R_IN trace monitor and the closed-loop scenario cut (Phase 7)."""
 
 import contextlib
 import io
 import os
 import sys
 
+import numpy as np
 import pytest
 from commonroad.scenario.obstacle import ObstacleType
 
@@ -58,4 +59,24 @@ def test_robustness_of_passing_side_and_keep_left(tmp_path):
         assert (rob["RIN_4"] > 0) == (d_other[0] > d_ego[1])
     # a stationary vehicle may be passed on either side
     assert monitor.robustness(ego, 10.0, [(3, _car(40.0, 0.5), 0.0)])["RIN_4"] is None
+
+
+def test_cut_scenario_shifts_the_others_and_places_the_ego(tmp_path):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+    from closed_loop_eval import cut_scenario
+    from sandra.utility.general import extract_ego_vehicle, extract_scenario_and_planning_problem
+
+    path = _write(tmp_path, (40.0, 3.5, 10.0), [(1001, 60.0, 6.5, 8.0, ObstacleType.MOTORCYCLE, 2.5, 1.0)])
+    scenario, problem = extract_scenario_and_planning_problem(path)
+    ego_id = extract_ego_vehicle(scenario, problem).obstacle_id
+    state = {"position": np.array([45.0, 3.0]), "orientation": 0.0, "velocity": 9.0, "acceleration": 0.0,
+             "yaw_rate": 0.0}
+    cut, cut_problem = cut_scenario(scenario, problem, ego_id, state, 3)
+    other = cut.obstacle_by_id(1001)
+    assert other.initial_state.time_step == 0
+    np.testing.assert_allclose(other.initial_state.position,
+                               scenario.obstacle_by_id(1001).state_at_time(3).position)
+    np.testing.assert_allclose(cut_problem.initial_state.position, [45.0, 3.0])
+    assert extract_ego_vehicle(cut, cut_problem).obstacle_id == ego_id
+    assert cut_problem.goal.state_list[0].time_step.start == 0
 
