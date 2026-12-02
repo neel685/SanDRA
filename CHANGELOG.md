@@ -128,6 +128,11 @@ All notable changes to this fork are documented here. The format follows
   longitudinal frame is offset by the reference-path extension and whose
   safe distance uses the action-restricted deceleration. Under per-type
   SPOT the rule targets are constant-velocity "rule ghosts".
+- `SanDRAConfiguration.india_speed_decelerate` (default on, only with
+  `rule_set = "india"`): an ego vehicle already above the speed limit at the
+  initial time keeps R_IN3 by decelerating (largest acceleration below 0),
+  instead of violating it with every action. With the flag off R_IN3 is as
+  first evaluated in Phase 5.
 - `SanDRAConfiguration.follower_responsible` (default off): road users fully
   behind the ego vehicle at the initial time, including entry phantoms, are
   responsible for not hitting it (17(1), 14(1)). Their predicted occupancy

@@ -28,10 +28,15 @@ R_IN2  Lateral clearance: while active, every road user's footprint is
        beside the ego vehicle. Like original SanDRA's R_G2 this is a change of
        the reachability configuration, not an LTL formula.
 R_IN3  v <= ``india_speed_limit`` through the ego vehicle's v_lon_max. An
-       action that cannot keep the limit (initial speed above it, or a
-       minimum acceleration that exceeds it within the horizon) is unsafe
-       without a reachability run (``speed_infeasible``): reach-semantic
-       aborts the process when the velocity bounds leave no state.
+       action that cannot keep the limit (a minimum acceleration that
+       exceeds it within the horizon) is unsafe without a reachability run
+       (``speed_infeasible``): reach-semantic aborts the process when the
+       velocity bounds leave no state. An ego vehicle already above the
+       limit at the initial time cannot keep v <= limit at all; with
+       ``india_speed_decelerate`` (default) it keeps R_IN3 by decelerating
+       (largest acceleration below 0, so the speed never rises and falls
+       towards the limit; v_lon_max is then the initial speed), otherwise
+       every action violates R_IN3.
 R_IN4  G((!Beside_V(o) | IndRightOf_V(o)) & ...) over the vehicles to pass.
 R_IN5  G((!InLanelet_j & ...) | Beside_V(o1) | ...): outside overtaking the
        ego vehicle does not enter the strips right of the left portion of
@@ -267,7 +272,8 @@ class IndiaRuleContext:
     """Rule targets, ghosts and the configuration changes of R_IN2/R_IN3 for one verifier."""
 
     def __init__(self, targets: RuleTargets, ghosts: Dict[int, int], clearance_table: Optional[dict],
-                 classes: Dict[int, str], normal: np.ndarray, v_ego: float, speed_limit: float):
+                 classes: Dict[int, str], normal: np.ndarray, v_ego: float, speed_limit: float,
+                 speed_decelerate: bool = True):
         self.targets = targets
         self.ghosts = ghosts  # real id -> id used in the formulas
         self.clearance_table = clearance_table
@@ -275,6 +281,7 @@ class IndiaRuleContext:
         self.normal = normal
         self.v_ego = v_ego
         self.speed_limit = speed_limit
+        self.speed_decelerate = speed_decelerate
         self._originals = None  # obstacle id -> (shape, prediction) while R_IN2 widens them
         self._default_v_lon_max = None
         self._speed_active = False
@@ -311,7 +318,8 @@ class IndiaRuleContext:
         tangent = np.asarray(tangent, dtype=float) / np.linalg.norm(tangent)
         normal = np.array([-tangent[1], tangent[0]])
         v_ego = float(getattr(ego_state, "velocity", 0.0) or 0.0)
-        return cls(targets, ghosts, load_clearance(limits_file), classes, normal, v_ego, config.india_speed_limit)
+        return cls(targets, ghosts, load_clearance(limits_file), classes, normal, v_ego, config.india_speed_limit,
+                   config.india_speed_decelerate)
 
     # ------------------------------------------------------------------ #
     def formula(self, rule: IndianRule) -> str:
@@ -340,7 +348,7 @@ class IndiaRuleContext:
         if self._default_v_lon_max is None:
             self._default_v_lon_max = ego.v_lon_max
         self._speed_active = IndianRule.RIN_3 in rules
-        ego.v_lon_max = (min(self._default_v_lon_max, self.speed_limit) if self._speed_active
+        ego.v_lon_max = (min(self._default_v_lon_max, self.speed_cap()) if self._speed_active
                          else self._default_v_lon_max)
         scenario = reach_config.scenario
         if IndianRule.RIN_2 in rules and self._originals is None:
@@ -362,12 +370,26 @@ class IndiaRuleContext:
                 obstacle.prediction = prediction
             self._originals = None
 
+    def above_limit(self) -> bool:
+        """The ego vehicle exceeds the speed limit at the initial time."""
+        return self.v_ego > self.speed_limit
+
+    def speed_cap(self) -> float:
+        """v_lon_max under R_IN3: the limit, or the initial speed while decelerating from above it."""
+        if self.above_limit() and self.speed_decelerate:
+            return self.v_ego + 1e-3
+        return self.speed_limit
+
     def speed_infeasible(self, reach_config, horizon: float) -> bool:
-        """R_IN3 active and no state of the action keeps v <= limit over the horizon [s]."""
+        """R_IN3 active and the action cannot keep it: no state keeps v <= limit
+        over the horizon [s], or (above the limit at the initial time) the
+        action does not decelerate."""
         if not self._speed_active:
             return False
-        a_min = reach_config.vehicle.ego.a_lon_min
-        return self.v_ego > self.speed_limit or self.v_ego + max(a_min, 0.0) * horizon > self.speed_limit - 1e-3
+        ego = reach_config.vehicle.ego
+        if self.above_limit():
+            return not (self.speed_decelerate and ego.a_lon_max < 0)
+        return self.v_ego + max(ego.a_lon_min, 0.0) * horizon > self.speed_limit - 1e-3
 
     def _widen(self, obstacle, d: float) -> None:
         obstacle.obstacle_shape = widen(obstacle.obstacle_shape, d, self.normal)

@@ -131,6 +131,18 @@ def test_rin3_speed_limit(tmp_path):
     assert _safe(verifier, [L.ACCELERATE], [])  # limit removed again
 
 
+def test_rin3_above_limit(tmp_path):
+    # ego vehicle at 12 m/s, limit 11: only decelerating keeps R_IN3 (india_speed_decelerate)
+    path = _write(tmp_path, (40.0, 3.5, 12.0), [])
+    verifier, _ = _verifier(path, _config(india_speed_limit=11.0))
+    assert _safe(verifier, [L.DECELERATE], [R.RIN_3])
+    assert not _safe(verifier, [L.KEEP], [R.RIN_3])
+    assert not _safe(verifier, [L.ACCELERATE], [R.RIN_3])
+    assert _safe(verifier, [L.KEEP], [])
+    verifier, _ = _verifier(path, _config(india_speed_limit=11.0, india_speed_decelerate=False))
+    assert not _safe(verifier, [L.DECELERATE], [R.RIN_3])  # strict: violated at the initial time
+
+
 def test_rin4_overtake_on_the_right(tmp_path):
     # slower car ahead to the right of the ego vehicle: passing it would be on its left
     path = _write(tmp_path, (40.0, 5.0, 10.0), [(1001, 50.0, 1.0, 4.0, ObstacleType.CAR, 5.0, 2.0)])

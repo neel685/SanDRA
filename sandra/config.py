@@ -58,6 +58,7 @@ class SanDRAConfiguration:
     rule_priority: bool = False  # drop rules (convenience first) until a candidate verifies; never collisions
     follower_responsible: bool = False  # vehicles fully behind the ego must avoid it within its strips
     india_speed_limit: float = 50.0 / 3.6  # [m/s] R_IN3; no signed limits in the converted scenarios
+    india_speed_decelerate: bool = True  # R_IN3 above the limit at t = 0: kept by decelerating (False: violated)
     india_left_portion: float = 0.5  # R_IN5: left share of the carriageway that counts as "left"
     rule_target_range: float = 40.0  # [m] longitudinal range of rule targets (leader, vehicles to pass)
     rule_max_targets: int = 3  # vehicles to pass considered by R_IN4/R_IN5 (nearest first)
