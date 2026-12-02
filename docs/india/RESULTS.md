@@ -350,6 +350,12 @@ Ablation of the per-type setting (strip map / lane map, not frozen):
 
 ## Phase 4 — strip actions (C1)
 
+> **Corrected after Phase 5.** The strip action formulas below were too weak:
+> reach-semantic's `InLanelet_i` holds when the footprint *touches* strip i, so
+> a shift held without moving. The fixed encoding (`strip_containment`) and the
+> re-run numbers are under *Phase 4/5 corrections* at the end of this file;
+> the conclusions below still hold.
+
 Lateral actions on the strip map: KEEP_STRIPS (stay within the strips the
 ego footprint occupies), SHIFT_LEFT/RIGHT_k (that set moved by k ≤ 2
 strips) and ENTER_GAP (the nearest free lateral interval ahead wide enough
@@ -401,6 +407,10 @@ Strip width (strip map, strip actions; lane actions in the tables):
   reach-semantic's semantic model, not SPOT.
 
 ## Phase 5 — Indian rules, follower responsibility, rule priority (C3, C4)
+
+> **Updated.** These numbers use the Phase 4 strip encoding and the strict
+> R_IN3. The re-run with the corrected encoding and the R_IN3 deceleration
+> variant is under *Phase 4/5 corrections* at the end of this file.
 
 Rules R_IN1–R_IN5 (`sandra.rules.IndianRule`, `rule_set = "india"`) on the
 strip map with strip actions. Source clauses of the Motor Vehicles
@@ -513,3 +523,137 @@ and R_IN4 were dropped first):
   velocity bounds leave no state, and when the collision checker cannot
   buffer a degenerate polygon. SanDRA checks R_IN3 feasibility before reach
   and cleans clipped occupancies.
+
+## Phase 4/5 corrections — strip containment and the R_IN3 variant
+
+**Strip containment.** reach-semantic's `InLanelet_i` holds as soon as the ego
+footprint touches strip i (checked on a synthetic 8-strip road: `G(InLanelet_3)`
+verifies for an ego whose reference point is in strip 4). The Phase 4 strip
+formulas were disjunctions over the action's strip set, so they held whenever one
+strip of the set was touched: a car spanning strips 3–5 satisfied SHIFT_LEFT_2
+(strips 5–7) without moving, even together with KEEP_STRIPS. With
+`strip_containment` (default) the formula forbids every strip outside the set
+(`!InLanelet_j`): the footprint stays within it. ENTER_GAP uses all strips of the
+gap; a shift clipped at the road edge to less than the ego width is unavailable.
+
+Phase 4 re-run (60 held-out scenarios, strip map, strip actions;
+`tables/phase4_strip_eval*.md`):
+
+| Strip width | Prediction | Not frozen, Phase 4 → corrected | Mean safe pairs, Phase 4 → corrected |
+|---|---|---|---|
+| 1.0 m | most-likely | 100 % → 100 % | 15.5 → 15.2 |
+| 1.0 m | per-type | 68.3 % → 70.0 % | 8.2 → 7.6 |
+| 1.5 m | per-type | 68.3 % → 68.3 % | 7.6 → 6.7 (of 14.2 available: wide strips leave fewer shifts that fit at the road edge) |
+| 0.7 m | per-type | 68.3 % → pending | 8.6 → pending (re-run of the Noida sites still running) |
+
+The Phase 4 conclusions hold: strip actions give about 70 % more safe options
+than lane actions under per-type SPOT (7.6 vs 4.5) and every strip action is used;
+the frozen scenarios are longitudinal. The safe pairs now mean what the actions
+say. One more scenario has a safe pair than before: ENTER_GAP now requires the
+footprint within the gap's strips instead of touching the reference-point strips,
+which is not always stricter.
+
+**Cost of the corrected encoding** (`tools/containment_cost.py`, 6 scenarios per
+width, both encodings alternating per pair in one process so background load
+affects both alike; absolute times measured under load): verification takes
+**1.9×** as long on 1 m strips (0.26 vs 0.13 s per pair) and **2.2×** on 0.7 m
+strips (0.52 vs 0.23 s): each strip outside the set is one more atom that
+reach-semantic splits the reachable set on. A decision verifies up to κ = 3
+pairs, so this stays around a second per decision on 1 m strips.
+
+**R_IN3 deceleration variant** (`india_speed_decelerate`, default on). Under
+strict R_IN3 an ego vehicle above 50 km/h at t = 0 violates the rule whatever it
+does; under most-likely prediction R_IN3's freezes were exactly these 15 % of the
+scenarios. Now such an ego vehicle keeps R_IN3 by decelerating (largest
+acceleration below 0); KEEP and ACCELERATE still violate it.
+
+Phase 5 re-run (corrected encoding; `tables/phase5_rules_eval.md`,
+`tables/phase5_rules_eval_strict.md`):
+
+| Setting | All rules kept: strict R_IN3 | All rules kept: decelerate variant | Frozen even without rules |
+|---|---|---|---|
+| most-likely | 81.7 % | **95.0 %** | 0 % |
+| per-type SPOT | 51.7 % | **60.0 %** | 30.0 % |
+| per-type + follower responsible | 65.0 % | **76.7 %** | 16.7 % |
+
+Safe pairs removed by each rule (decelerate variant):
+
+| Rule | most-likely | per-type | per-type + follower |
+|---|---|---|---|
+| R_IN1 safe distance | 11.2 % | 10.5 % | 9.5 % |
+| R_IN2 lateral clearance | 0.9 % | 5.3 % | 6.7 % |
+| R_IN3 speed limit | 13.9 % | 12.1 % | 11.7 % |
+| R_IN4 overtake on the right | 4.9 % | 1.1 % | 0.7 % |
+| R_IN5 keep left | 9.1 % | 15.8 % | 12.7 % |
+| all five | 34.2 % | 34.2 % | 33.0 % |
+
+Rule priority relaxation (decelerate variant; share of scenarios in which a rule
+had to be dropped, cumulative):
+
+| Setting | All kept | R_IN5 | R_IN4 | R_IN3 | R_IN2 | R_IN1 | Frozen without rules |
+|---|---|---|---|---|---|---|---|
+| most-likely | 95.0 % | 5.0 % | 5.0 % | 1.7 % | 1.7 % | 1.7 % | 0 % |
+| per-type | 60.0 % | 10.0 % | 10.0 % | 8.3 % | 6.7 % | 1.7 % | 30.0 % |
+| per-type + follower | 76.7 % | 6.7 % | 6.7 % | 5.0 % | 3.3 % | 0 % | 16.7 % |
+
+- **R_IN3 no longer freezes scenarios** under most-likely prediction (15 % → 0 %);
+  it still removes 12–14 % of the safe pairs (the accelerating ones near the limit
+  and, above it, everything but decelerating).
+- **R_IN5 matters more** than in the first evaluation (9–16 % of safe pairs instead
+  of 2–4 %): with the corrected encoding a right shift really moves right, into the
+  strips that keep-left forbids.
+- **Follower responsibility** still halves the frozen scenarios under per-type SPOT
+  (30.0 % → 16.7 %).
+- The evaluation verification times in the tables (0.1–0.3 s) were measured with
+  up to 11 evaluations sharing the CPU and are not comparable with Phase 4/5.
+
+## Phase 6 — describer and labeler (C5)
+
+**Strip describer** (`describer_mode = "strip"`, `sandra/india/describer.py`).
+Road users are named by everyday type from the class map and placed by strips
+relative to the ego vehicle, e.g. "Two-wheeler 1001: in strips 7–8, 2 strips to
+your left, 9.2 m ahead, closing at 2.1 m/s." The ego description gives its strips,
+the space left and right and the free gaps; each strip action is explained with its
+strips ("shift_left_1: move 1 strip to the left, into strips 4–6"). The output
+schema (top-k ranked pairs, chain of thought) is unchanged. With `rule_set =
+"india"` the rule prompt lists R_IN1–R_IN5 with the speed limit and the calibrated
+clearances at the ego vehicle's speed. Two problems of the base describer on
+converted scenarios were found on the first render and avoided in strip mode:
+road users that only enter later were described as present (16 of 42 in a DEL3
+scenario), and CriMe's lane-based TTC was infinite for every road user. The strip
+describer lists present road users only, nearest 15, with a TTC along the road for
+road users sharing a strip.
+
+**Labeler** (`sandra.labeler.StripTrajectoryLabeler`). The strip action formulas
+are evaluated on the recorded ego footprints over the verification horizon with
+the verifier's containment meaning (FG on a finite trace = the last state). If
+several actions hold the label is KEEP_STRIPS, then the smallest shift, then
+ENTER_GAP. Labels of the 60 held-out scenarios and whether the verifier accepts
+them (`tools/label_eval.py`, `tables/phase6_labels.md`):
+
+| Setting | Horizon | No strip label | Label verifies | Label unsafe |
+|---|---|---|---|---|
+| most-likely, no rules | 3 s | 5.0 % | **95.0 %** | 0 % |
+| most-likely, R_IN1–R_IN5 | 3 s | 5.0 % | 71.7 % | 23.3 % |
+| per-type SPOT + follower responsible | 1.6 s | 13.3 % | 60.0 % | 26.7 % |
+
+Lateral labels over 3 s: KEEP_STRIPS 61.7 %, SHIFT_RIGHT_1 20.0 %, SHIFT_LEFT_1
+11.7 %, SHIFT_LEFT_2 1.7 %; longitudinal: keep 50 %, accelerate 30 %, decelerate
+20 %.
+
+- **The verifier accepts what human drivers did** when it predicts the others'
+  recorded trajectories: no labelled action is unsafe. This supports the label
+  definition and the strip encoding together.
+- **Almost a quarter of the human actions break an Indian rule** as formalised
+  (most often keep-left or speed). A rule-compliant LLM will therefore not match
+  the human label in those scenarios; top-k accuracy (Phase 7) should be reported
+  with and without the rules.
+- **Per-type SPOT rejects 27 % of the human actions**: the safety margin it buys
+  is visible as conservatism. Over 1.6 s, 13 % of the trajectories are in the
+  middle of a strip change and match no strip action.
+
+**Decider.** Strip actions returned by the LLM are parsed (`use_strips`); before
+they raised an error that ended the run. **End-to-end check** with the local model
+(qwen3:8b, think off) on 3 held-out scenarios: 12–15 s per call, every ranked pair a
+valid strip action and verified safe under most-likely prediction; the recorded
+action was in the top 3 in 2 of 3. No paid LLM was used.

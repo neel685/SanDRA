@@ -409,3 +409,51 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
   under most-likely prediction, so "R_IN3 dropped" is mostly "already
   speeding at t = 0" (G(v ≤ limit) cannot hold at the first step). Open:
   a "decelerate towards the limit" variant of R_IN3.
+
+## 2026-12-02 — R_IN3 variant, strip containment fix, Phase 6
+
+- **R_IN3 deceleration variant** (`india_speed_decelerate`, default on): the
+  Phase 5 evaluation showed R_IN3 freezing exactly the scenarios that start
+  above 50 km/h. Above the limit at t = 0 the rule now holds for actions
+  whose largest acceleration is negative (DECELERATE); v_lon_max is the
+  initial speed so the C++ backend keeps a non-empty velocity range. KEEP
+  (a ≤ +0.2) and ACCELERATE still violate it. Off = the strict rule.
+- **Strip containment (bug in the Phase 4 encoding).** Found while defining
+  the labels: an empirical probe on a synthetic 8-strip road showed that
+  `G(InLanelet_3)` verifies for an ego whose footprint only touches strip 3
+  (reference point in strip 4), and that SHIFT_LEFT_2 and KEEP_STRIPS
+  verify together. `InLanelet_i` means "footprint touches strip i", so a
+  disjunction over a strip set holds as soon as one strip of it is
+  touched; a shift by k ≤ (strips occupied − 1) held without moving. The
+  formulas now forbid every strip outside the set (`!InLanelet_j`), the
+  same device as R_IN5. ENTER_GAP uses the gap's strips; a shift clipped at
+  the road edge to less than the ego width is unavailable.
+  `strip_containment = False` gives the Phase 4 encoding. Phase 4 and Phase
+  5 strip-map numbers are re-run (Phase 4 corrections in RESULTS.md).
+- **Rerun logistics:** the five reruns in parallel were too slow (0.7 m
+  strips and the rules evaluation each one scenario at a time, ~3 h left
+  after 15 min). They were split by site groups (DEL2+3, DEL4+5, NDA1+2;
+  same 60 scenarios, checked) and merged with the new `--from-csv` option of
+  `strip_eval.py` / `rules_eval.py`; merging the earlier Phase 5 CSV
+  reproduced its table exactly. A `pkill -f` pattern also matched the
+  waiting shell and killed it (exit 144); the runs themselves were unaffected.
+- **Labeler** (`StripTrajectoryLabeler`): strip formulas evaluated on the
+  recorded footprints over the verification horizon with the containment
+  meaning; on a finite trace FG = the last state. Several actions can hold
+  (a small move within the occupied strips is KEEP_STRIPS); the label is
+  KEEP_STRIPS, then the smallest shift, then ENTER_GAP, and all are kept
+  (`satisfied`). The longitudinal label uses TrajectoryLabeler's rule over
+  the same horizon without writing accelerations into the states (the
+  original does).
+- **Describer** (`StripDescriber`): first render on a DEL3 scenario
+  described 42 road users, including 16 that only enter later (the base
+  class takes every initial state as present at step 0, true for MONA, not
+  for converted scenarios) and gave CriMe TTC "inf" for every road user
+  (lane-based). Now: present road users only, nearest 15, TTC along the
+  road for road users sharing a strip, ≤ 20 s.
+- **Decider:** `LateralAction(value)` raised on strip actions; the decider
+  now also accepts `StripLateralAction` values with `use_strips`.
+- **Local LLM smoke test** (qwen3:8b, think off, 3 held-out scenarios):
+  12–15 s per call, every ranked pair a valid strip action and verified
+  safe under most-likely prediction; the recorded action was in the top 3
+  in 2 of 3.
