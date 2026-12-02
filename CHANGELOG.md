@@ -224,7 +224,8 @@ All notable changes to this fork are documented here. The format follows
   collision with a road user ahead or beside ends the run; a recorded
   follower that runs into the ego vehicle from behind is logged and taken out
   of the replay. Fail-safe: the corridor of (decelerate, keep), else
-  emergency braking. Experiments E0, E3, E4, E5, B1 (unverified) and B2
+  emergency braking along the road with the footprint kept within the road
+  edges. Experiments E0, E3, E4, E5, B1 (unverified) and B2
   (random ranking); R_IN robustness is monitored for all of them. The
   planner's own collision check (which rejects samples inside the corridor
   under set-based occupancies), its worker processes (which cannot pickle

@@ -20,7 +20,8 @@ run goes on (as nuPlan's non-reactive at-fault collisions).
 
 Fail-safe (no ranked action verifies, the LLM fails or the planner finds
 no trajectory): the corridor of (decelerate, keep_strips / follow_lane)
-without rules, else emergency braking along the current heading.
+without rules, else emergency braking along the road (the footprint kept within
+the road edges).
 
 Experiments:
 
@@ -461,13 +462,23 @@ class Run:
         return self._plan(verifier, problem, free_config, action, [])
 
     def emergency_brake(self):
+        """One step of emergency braking along the road, the footprint kept within the road edges."""
         state = self.ego_state
         dt = self.scenario.dt
         v = max(state["velocity"] - EMERGENCY_DECEL * dt, 0.0)
-        heading = np.array([np.cos(state["orientation"]), np.sin(state["orientation"])])
         distance = (state["velocity"] + v) / 2 * dt
-        return {"position": state["position"] + heading * distance, "orientation": state["orientation"],
-                "velocity": v, "acceleration": -EMERGENCY_DECEL if state["velocity"] > 0 else 0.0, "yaw_rate": 0.0}
+        try:
+            s, d = self.clcs.convert_to_curvilinear_coords(*state["position"])
+            margin = self.ego_shape.width / 2 + 0.02
+            d = float(np.clip(d, self.bounds[0] + margin, self.bounds[-1] - margin))
+            position = np.asarray(self.clcs.convert_to_cartesian_coords(s + distance, d))
+            ahead = np.asarray(self.clcs.convert_to_cartesian_coords(s + distance + 1.0, d))
+            orientation = float(np.arctan2(*(ahead - position)[::-1]))
+        except Exception:  # outside the projection domain: straight on
+            heading = np.array([np.cos(state["orientation"]), np.sin(state["orientation"])])
+            position, orientation = state["position"] + heading * distance, state["orientation"]
+        return {"position": position, "orientation": orientation, "velocity": v,
+                "acceleration": -EMERGENCY_DECEL if state["velocity"] > 0 else 0.0, "yaw_rate": 0.0}
 
     def run(self, steps_file, steps=STEPS):
         records = []
