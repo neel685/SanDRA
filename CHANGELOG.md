@@ -230,3 +230,9 @@ All notable changes to this fork are documented here. The format follows
   under set-based occupancies), its worker processes (which cannot pickle
   the corridor) and its 10-step standstill lookahead (beyond h = 8) are
   bypassed; its rear-axle states are shifted to the vehicle centre.
+- `experiments/india_open_loop_analysis.py` and
+  `experiments/india_closed_loop_analysis.py`: Phase 7 tables (rates with
+  95 % Wilson intervals; closed loop in the format of the paper's Table IV,
+  mean ± std over runs) and figures.
+- `tools/plot_reach_example.py`: a strip map with the reachable sets of
+  strip actions under per-type SPOT (`docs/india/figures/phase7_reach_example.png`).
