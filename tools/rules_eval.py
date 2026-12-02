@@ -12,6 +12,8 @@ rule alone, and the cumulative sets that rule priority relaxation visits
 * ``per_type``: per-type SPOT (strict: p99, M3 off, entry phantoms), h = 8;
 * ``per_type_follower``: as per_type with ``follower_responsible``.
 
+``--strict-speed`` evaluates R_IN3 without ``india_speed_decelerate``.
+
 Rule priority relaxation is evaluated with all available pairs as the
 candidates: the result is the first set of the relaxation order under which
 a pair is safe, so the share of scenarios in which a rule had to be dropped
@@ -72,12 +74,13 @@ def relaxation_path():
     return names + ["none"]
 
 
-def run_scenario(path, setting, max_shift_k):
+def run_scenario(path, setting, max_shift_k, speed_decelerate=True):
     config = SanDRAConfiguration()
     for key, value in SETTINGS[setting].items():
         setattr(config, key, value)
     config.use_strips, config.rule_set, config.use_rules_in_reach = True, "india", True
     config.max_shift_k = max_shift_k
+    config.india_speed_decelerate = speed_decelerate
     start = time.perf_counter()
     with contextlib.redirect_stdout(io.StringIO()):
         _, verifier, net = build_pipeline(path, config)
@@ -105,16 +108,16 @@ def run_scenario(path, setting, max_shift_k):
     return rows
 
 
-def _job(path, setting, max_shift_k, queue):
-    queue.put(run_scenario(path, setting, max_shift_k))
+def _job(path, setting, max_shift_k, speed_decelerate, queue):
+    queue.put(run_scenario(path, setting, max_shift_k, speed_decelerate))
 
 
-def run_isolated(path, setting, max_shift_k):
+def run_isolated(path, setting, max_shift_k, speed_decelerate=True):
     """run_scenario in a child process: reach-semantic's C++ backend aborts the
     process on some inputs, which is recorded as an error row."""
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
-    process = context.Process(target=_job, args=(path, setting, max_shift_k, queue))
+    process = context.Process(target=_job, args=(path, setting, max_shift_k, speed_decelerate, queue))
     process.start()
     rows = None
     while rows is None and (process.is_alive() or not queue.empty()):
@@ -174,19 +177,26 @@ def main():
     parser.add_argument("--strip-width", default="1")
     parser.add_argument("--settings", nargs="+", default=list(SETTINGS), choices=list(SETTINGS))
     parser.add_argument("--max-shift-k", type=int, default=2)
+    parser.add_argument("--strict-speed", action="store_true",
+                        help="R_IN3 violated whenever the initial speed is above the limit "
+                             "(india_speed_decelerate = False)")
     parser.add_argument("--limits", default=os.path.join(PROJECT_ROOT, "data", "calibration", "limits.json"))
     parser.add_argument("--csv", default=None)
     parser.add_argument("--table", default=None)
+    parser.add_argument("--from-csv", nargs="+", default=None,
+                        help="build the table from these CSVs (e.g. runs split by site) instead of running")
     args = parser.parse_args()
 
     strip_dir = f"strips-{args.strip_width}"
-    chosen = select_scenarios(args.scenarios, load_limits(args.limits), args.site, args.per_site, strip_dir)
-    print(f"{len(chosen)} held-out scenarios ({strip_dir}), settings {args.settings}", flush=True)
+    chosen = [] if args.from_csv else select_scenarios(args.scenarios, load_limits(args.limits), args.site,
+                                                       args.per_site, strip_dir)
+    if not args.from_csv:
+        print(f"{len(chosen)} held-out scenarios ({strip_dir}), settings {args.settings}", flush=True)
     rows = []
     for i, (path, meta) in enumerate(chosen):
         for setting in args.settings:
             try:
-                new = run_isolated(path, setting, args.max_shift_k)
+                new = run_isolated(path, setting, args.max_shift_k, not args.strict_speed)
             except Exception as exc:  # recorded, the batch goes on
                 new = [{"setting": setting, "error": f"{type(exc).__name__}: {exc}"}]
             for row in new:
@@ -197,12 +207,15 @@ def main():
             os.makedirs(os.path.dirname(os.path.abspath(args.csv)), exist_ok=True)
             pd.DataFrame(rows).to_csv(args.csv, index=False)
 
-    df = pd.DataFrame(rows)
+    df = pd.concat([pd.read_csv(f) for f in args.from_csv], ignore_index=True) if args.from_csv \
+        else pd.DataFrame(rows)
+    n_scenarios = int(df["scenario"].nunique())
     errors = int(df["error"].notna().sum()) if "error" in df else 0
     ok = df.dropna(subset=["rules"])
     by_set, blocked, relax, order = summarise(ok)
     first = ok[ok["rules"] == "none"].drop_duplicates("scenario")
-    text = [f"Held-out scenarios: {len(chosen)} ({strip_dir}), strip actions, {errors} errors",
+    text = [f"Held-out scenarios: {n_scenarios} ({strip_dir}), strip actions, {errors} errors; R_IN3 above the "
+            f"limit: {'violated' if args.strict_speed else 'kept by decelerating'}",
             f"Initial speed: median {first['v0'].median():.1f} m/s, above the R_IN3 limit "
             f"({SanDRAConfiguration().india_speed_limit:.1f} m/s) in "
             f"{100 * (first['v0'] > SanDRAConfiguration().india_speed_limit).mean():.0f} %; "

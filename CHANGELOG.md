@@ -185,6 +185,9 @@ All notable changes to this fork are documented here. The format follows
   held-out scenarios (`docs/india/tables/phase5_rules_eval.md`). Every
   scenario and setting runs in a child process, so a C++ abort of
   reach-semantic is recorded as an error and the batch goes on.
+  `--strict-speed` evaluates R_IN3 without `india_speed_decelerate`;
+  `--from-csv` (also in `tools/strip_eval.py`, with `--slice`) builds the
+  table from runs split by site or scenario range.
 - `tools/strip_eval.py`: strip actions against lane actions on held-out
   scenarios per map, prediction and strip width
   (`docs/india/tables/phase4_strip_eval*.md`); `docs/india/RESULTS.md`,

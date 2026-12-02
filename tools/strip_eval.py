@@ -102,12 +102,20 @@ def main():
     parser.add_argument("--limits", default=os.path.join(PROJECT_ROOT, "data", "calibration", "limits.json"))
     parser.add_argument("--csv", default=None)
     parser.add_argument("--table", default=None)
+    parser.add_argument("--slice", default=None, help="start:stop of the selected scenarios (split a run)")
+    parser.add_argument("--from-csv", nargs="+", default=None,
+                        help="build the table from these CSVs (e.g. runs split by site) instead of running")
     args = parser.parse_args()
 
     strip_dir = f"strips-{args.strip_width}"
-    chosen = select_scenarios(args.scenarios, load_limits(args.limits), args.site, args.per_site, strip_dir)
-    print(f"{len(chosen)} held-out scenarios ({strip_dir}), maps {args.maps}, predictions {args.predictions}",
-          flush=True)
+    chosen = [] if args.from_csv else select_scenarios(args.scenarios, load_limits(args.limits), args.site,
+                                                       args.per_site, strip_dir)
+    if args.slice:
+        start, stop = (int(x) if x else None for x in args.slice.split(":"))
+        chosen = chosen[start:stop]
+    if not args.from_csv:
+        print(f"{len(chosen)} held-out scenarios ({strip_dir}), maps {args.maps}, predictions {args.predictions}",
+              flush=True)
     rows = []
     for i, (strip_path, meta) in enumerate(chosen):
         for map_kind, prediction in itertools.product(args.maps, args.predictions):
@@ -122,10 +130,12 @@ def main():
             rows += new
         print(f"  {i + 1}/{len(chosen)} {meta['scenario_id']}", flush=True)
 
-    df = pd.DataFrame(rows)
-    if args.csv:
+    df = pd.concat([pd.read_csv(f) for f in args.from_csv], ignore_index=True) if args.from_csv \
+        else pd.DataFrame(rows)
+    if args.csv and not args.from_csv:
         os.makedirs(os.path.dirname(os.path.abspath(args.csv)), exist_ok=True)
         df.to_csv(args.csv, index=False)
+    n_scenarios = int(df["scenario"].nunique())
     df["not_frozen"] = df["n_safe"] > 0
     keys = ["map", "actions", "prediction"]
     summary = []
@@ -141,7 +151,7 @@ def main():
                         "safe_lateral_mix": ", ".join(f"{k} {100 * v:.0f}%" for k, v in lateral.items())})
     summary = pd.DataFrame(summary)
     errors = int(df["error"].notna().sum()) if "error" in df else 0
-    text = [f"Held-out scenarios: {len(chosen)} ({strip_dir}), {errors} errors", "",
+    text = [f"Held-out scenarios: {n_scenarios} ({strip_dir}), {errors} errors", "",
             markdown(summary, ["map", "actions", "prediction", "scenarios", "not_frozen_%", "mean_safe",
                                "mean_available", "build_s", "verify_s", "strips", "obstacles"], 2), "",
             markdown(summary, ["map", "actions", "prediction", "safe_lateral_mix"])]
