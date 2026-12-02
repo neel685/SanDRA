@@ -3,7 +3,7 @@ from typing import Optional, Any, Union, List
 
 import pandas as pd
 
-from sandra.actions import Action, LongitudinalAction, LateralAction
+from sandra.actions import Action, LongitudinalAction, LateralAction, StripLateralAction
 from sandra.commonroad.reach import ReachVerifier
 from sandra.describer import DescriberBase
 from sandra.llm import get_structured_response
@@ -73,7 +73,7 @@ class Decider:
             try:
                 action = llm_response[key]
                 long_act = LongitudinalAction(action["longitudinal_action"])
-                lat_act = LateralAction(action["lateral_action"])
+                lat_act = self._lateral_action(action["lateral_action"])
                 action_ranking.append((long_act, lat_act))
             except (KeyError, IndexError, TypeError) as e:
                 print(f"[Warning] Could not parse rank {i + 1} ({key}): {e}")
@@ -83,6 +83,15 @@ class Decider:
             raise ValueError(f"Only {len(action_ranking)} of {k} actions could be parsed.")
 
         return action_ranking
+
+    def _lateral_action(self, value: str):
+        """LateralAction; on strip maps (use_strips) also StripLateralAction."""
+        if self.config.use_strips:
+            try:
+                return StripLateralAction(value)
+            except ValueError:
+                pass
+        return LateralAction(value)
 
     def save_iteration(self, row: dict[str, Any]):
         df = pd.read_csv(self.save_path + "/evaluation.csv")

@@ -60,3 +60,28 @@ def test_lane_describer_unchanged_but_indian_rules(tmp_path):
     assert type(describer) is CommonRoadDescriber
     assert "Motor Vehicles (Driving) Regulations, 2017" in describer.user_prompt()
     assert "Please adhere to the traffic regulations in Germany" in interstate.user_prompt()
+
+
+def test_decider_parses_strip_actions():
+    import types
+
+    import pytest
+
+    from sandra.actions import LateralAction, LongitudinalAction, StripLateralAction
+    from sandra.config import SanDRAConfiguration
+    from sandra.decider import Decider
+
+    def parse(use_strips):
+        config = SanDRAConfiguration()
+        config.use_strips, config.k = use_strips, 2
+        fake = types.SimpleNamespace(config=config)
+        fake._lateral_action = lambda value: Decider._lateral_action(fake, value)
+        response = {"best_combination": {"longitudinal_action": "keep", "lateral_action": "shift_left_1"},
+                    "second_best_combination": {"longitudinal_action": "decelerate",
+                                                "lateral_action": "follow_lane"}}
+        return Decider._parse_action_ranking(fake, response)
+
+    assert parse(True) == [(LongitudinalAction.KEEP, StripLateralAction.SHIFT_LEFT_1),
+                           (LongitudinalAction.DECELERATE, LateralAction.FOLLOW_LANE)]
+    with pytest.raises(ValueError):  # lane maps: only lane actions, as before
+        parse(False)

@@ -172,6 +172,8 @@ All notable changes to this fork are documented here. The format follows
   The output schema is unchanged. With `rule_set = "india"` the traffic-rule
   prompt (both describer modes) lists R_IN1–R_IN5 with the speed limit and the
   calibrated clearances at the ego vehicle's speed.
+- The decider accepts strip actions in the LLM's ranking when `use_strips` is
+  on (`Decider._lateral_action`); lane maps parse only lane actions, as before.
 - `sandra.labeler.StripTrajectoryLabeler`: labels a recorded trajectory with
   a (longitudinal, strip) action pair, the ground truth for top-k accuracy on
   strip maps. The strip action formulas are evaluated on the recorded
