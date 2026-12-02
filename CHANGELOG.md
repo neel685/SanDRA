@@ -245,3 +245,8 @@ All notable changes to this fork are documented here. The format follows
   `docs/india/figures/phase7_open_loop_runtime.png`: open-loop results on 300
   held-out scenarios (qwen3:8b), with the prompt ablations on 100 and the LLM
   variance on 50.
+- `docs/india/tables/phase7_closed_loop.md` (with the per-run
+  `phase7_closed_loop_runs.csv`), `docs/india/figures/phase7_fail_safe_rate.png`
+  and `phase7_runtime_vs_obstacles.png`: closed-loop results of E0, E3, E5, B1,
+  B2 (15 runs each) and E4 (5 runs, S3). The closed-loop analysis counts
+  dropped rules on the steps with a verified action only.

@@ -93,7 +93,11 @@ def per_run(steps, runs):
             row[f"{r}_steps"] = int(compliant[r].sum())
             rob = g[f"rob_{r}"].dropna()
             row[f"{r}_rob"] = float(rob.min()) if len(rob) else np.nan
-        dropped = g["dropped_rules"].fillna("") if "dropped_rules" in g else pd.Series([""])
+        # rule relaxation on the steps where a ranked action verified (on fail-safe steps every rule was dropped
+        # without success; those are counted by the fail-safe rate)
+        verified = g[g["verified_id"].notna()] if "verified_id" in g else g.iloc[:0]
+        dropped = verified["dropped_rules"].fillna("") if "dropped_rules" in verified and len(verified) \
+            else pd.Series([""])
         row["relaxed_steps_pct"] = 100 * (dropped != "").mean()
         for r in RULES:
             row[f"dropped_{r}_pct"] = 100 * dropped.str.contains(r).mean()
@@ -145,7 +149,8 @@ def main():
     rows.sort(key=lambda r: (ORDER.index(r["experiment"]), r["setting"]))
     out.append(markdown(pd.DataFrame(rows)))
 
-    out += ["", "### Rule robustness of G(rule) over a run (min over steps; > 0 satisfied) and rule relaxation", ""]
+    out += ["", "### Rule robustness of G(rule) over a run (min over steps; > 0 satisfied) and rule relaxation "
+            "(% of the steps with a verified action on which rules were dropped)", ""]
     rows = []
     for e in experiments:
         g = df[df["experiment"] == e]
@@ -161,7 +166,7 @@ def main():
         sub = steps[steps["experiment"] == e]
         rows.append({"experiment": e, "llm_s": pm(sub["llm_s"], 2) if "llm_s" in sub else "-",
                      "verify_s (all candidates of a step)": pm(sub["verify_s"], 3),
-                     "emergency_brake_%": pm(g["emergency_rate"]), "off_road_steps": int(g["off_road_steps"].sum()),
+                     "emergency_stop_%": pm(g["emergency_rate"]), "off_road_steps": int(g["off_road_steps"].sum()),
                      "llm_errors": int(g["llm_errors"].sum()), "step_errors": int(g["step_errors"].sum())})
     out.append(markdown(pd.DataFrame(rows)))
 
