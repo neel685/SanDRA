@@ -197,3 +197,7 @@ All notable changes to this fork are documented here. The format follows
   scenarios per map, prediction and strip width
   (`docs/india/tables/phase4_strip_eval*.md`); `docs/india/RESULTS.md`,
   Phase 4.
+- `sandra.india.describer.LaneDescriber`: `CommonRoadDescriber` for the lane
+  map of converted Indian scenarios (baseline E0). The original raises on
+  motorcycles; they are described like the other vehicles. Everything else
+  is inherited, and `CommonRoadDescriber` is unchanged.

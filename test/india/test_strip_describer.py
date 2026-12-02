@@ -85,3 +85,17 @@ def test_decider_parses_strip_actions():
                            (LongitudinalAction.DECELERATE, LateralAction.FOLLOW_LANE)]
     with pytest.raises(ValueError):  # lane maps: only lane actions, as before
         parse(False)
+
+
+def test_lane_describer_describes_motorcycles(tmp_path):
+    from sandra.config import SanDRAConfiguration
+    from sandra.india.describer import LaneDescriber
+    from sandra.utility.general import extract_scenario_and_planning_problem
+
+    # ahead in the ego vehicle's lanelet (the original describer covers its lane and the adjacent ones)
+    path = _write(tmp_path, (40.0, 3.5, 10.0), [(1001, 60.0, 3.5, 8.0, ObstacleType.MOTORCYCLE, 2.5, 1.0)])
+    scenario, problem = extract_scenario_and_planning_problem(path)
+    config = SanDRAConfiguration()
+    with contextlib.redirect_stdout(io.StringIO()):
+        text = LaneDescriber(scenario, problem, 0, config, scenario_type="highway").user_prompt()
+    assert "motorcycle 1001" in text

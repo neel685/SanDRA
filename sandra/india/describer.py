@@ -283,3 +283,31 @@ class StripDescriber(CommonRoadDescriber):
     def _get_available_actions(self) -> Tuple[list, List[LongitudinalAction]]:
         _, longitudinal = super()._get_available_actions()
         return self.strip_network.available_actions(), longitudinal
+
+
+class LaneDescriber(CommonRoadDescriber):
+    """``CommonRoadDescriber`` for the lane map of converted Indian scenarios
+    (Phase 7, baseline E0): the original description, except that
+    motorcycles, which the original rejects, are described like the other
+    vehicles (as "motorcycle <id>"). Everything else is inherited."""
+
+    VEHICLE_TYPES = (ObstacleType.CAR, ObstacleType.BUS, ObstacleType.BICYCLE, ObstacleType.TRUCK,
+                     ObstacleType.MOTORCYCLE)
+
+    def _describe_obstacles(self) -> str:
+        description = "Here is an overview of all relevant obstacles surrounding you:\n"
+        initial_len = len(description)
+        for obstacle in self._get_relevant_obstacles(self.config.perception_radius):
+            if obstacle.obstacle_type not in self.VEHICLE_TYPES:
+                continue  # pedestrians are skipped, as in the original
+            if self.ego_vehicle and obstacle.obstacle_id == self.ego_vehicle.obstacle_id:
+                continue
+            try:
+                text = self._describe_vehicle(obstacle)
+            except IndexError:
+                continue
+            if text is not None:
+                description += f"    - {obstacle.obstacle_type.value} {obstacle.obstacle_id}: {text}\n"
+        if len(description) == initial_len:
+            return "There are no obstacles surrounding you."
+        return description
