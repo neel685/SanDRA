@@ -161,7 +161,7 @@ def main():
                                                            strips=("strips", "mean"), build_s=("build_s", "mean"))
     out.append(markdown(timing.reset_index().astype({"obstacle_bin": str})))
     llm = first.groupby("variant")["llm_s"].agg(["mean", "std"]).dropna().reset_index()
-    out += ["", "LLM query time [s] (two queries in parallel on one GPU): " +
+    out += ["", "LLM query time [s] (up to 6 requests sharing one GPU, see the single-request latency): " +
             ", ".join(f"{r.variant} {r['mean']:.1f} ± {r['std']:.1f}" for _, r in llm.iterrows())]
     e0 = first[first["experiment"] == "E0"]
     out += [f"Verification time per pair [s]: lane map {e0['verify_s'].mean():.3f} ± {e0['verify_s'].std():.3f}, "

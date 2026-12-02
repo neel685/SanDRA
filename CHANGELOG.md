@@ -241,3 +241,7 @@ All notable changes to this fork are documented here. The format follows
   mean ± std over runs) and figures.
 - `tools/plot_reach_example.py`: a strip map with the reachable sets of
   strip actions under per-type SPOT (`docs/india/figures/phase7_reach_example.png`).
+- `docs/india/tables/phase7_open_loop.md` and
+  `docs/india/figures/phase7_open_loop_runtime.png`: open-loop results on 300
+  held-out scenarios (qwen3:8b), with the prompt ablations on 100 and the LLM
+  variance on 50.
