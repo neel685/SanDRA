@@ -214,6 +214,8 @@ All notable changes to this fork are documented here. The format follows
   scenario, experiment and repetition with `Safe_Top1`, `Safe_TopK`,
   `Match_Top1`, `Match_TopK`, plus `Safe_TopK_FS`). Experiments E0, E1, E4,
   E5, B1, B2 and the prompt ablations; each scenario runs in a child process.
+  Verification rows are kept as JSON lines (`open_loop_rows.jsonl`), from
+  which `open_loop.csv` is written.
 - `tools/closed_loop_eval.py`: non-reactive closed-loop evaluation (Phase 7,
   Level 2). The ego vehicle executes SanDRA decisions through
   `sandra.commonroad.plan.ReactivePlanner` in the driving corridor of the

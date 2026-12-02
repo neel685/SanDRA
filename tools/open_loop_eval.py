@@ -473,13 +473,13 @@ def stage_verify(args):
     for r in load_responses(args.out):
         if r["error"] is None:
             responses.setdefault(r["scenario"], {})[(r["variant"], r["rep"])] = r
-    out_file = os.path.join(args.out, "open_loop.csv")
+    # rows go to a JSON-lines file (every row keeps its own keys); open_loop.csv is written from it at the end
+    rows_file, out_file = os.path.join(args.out, "open_loop_rows.jsonl"), os.path.join(args.out, "open_loop.csv")
     done, failed = set(), set()
-    if os.path.exists(out_file):
-        old = pd.read_csv(out_file)
-        failed = set(old.loc[old["experiment"] == "error", "scenario"])
-        old = old[old["experiment"] != "error"]
-        done = set(zip(old["scenario"], old["variant"], old["rep"].astype(int)))
+    if os.path.exists(rows_file):
+        old = [json.loads(line) for line in open(rows_file)]
+        failed = {r["scenario"] for r in old if r["experiment"] == "error"}
+        done = {(r["scenario"], r["variant"], int(r["rep"])) for r in old if r["experiment"] != "error"}
     jobs, parse_errors = [], []
     for s in scenarios:
         sid = s["scenario"]
@@ -510,10 +510,13 @@ def stage_verify(args):
             rows = [{"scenario": lab["scenario"], "site": lab["site"], "experiment": "error", "error": result["error"]}]
         else:
             rows = result["rows"]
-        frame = pd.DataFrame(rows)
-        frame.to_csv(out_file, mode="a", index=False, header=not os.path.exists(out_file))
+        with open(rows_file, "a") as handle:
+            for row in rows:
+                handle.write(json.dumps(row, default=lambda v: v.item() if hasattr(v, "item") else str(v)) + "\n")
         print(f"  {n}/{len(jobs)} {lab['scenario']} {'ERROR ' + result['error'] if 'error' in result else ''}",
               flush=True)
+    if os.path.exists(rows_file):
+        pd.DataFrame([json.loads(line) for line in open(rows_file)]).to_csv(out_file, index=False)
 
 
 def main():
