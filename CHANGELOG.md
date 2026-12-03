@@ -38,6 +38,15 @@ All notable changes to this fork are documented here. The format follows
   cleaned by a 1 mm opening, and every polygon part is kept.
 
 ### Added
+- Setup tooling, so the repository can be set up without the author's
+  machine: `scripts/setup/` (system packages, `.venv` from
+  `requirements/lock.txt`, Spot 2.11.6, commonroad-reach-semantic and SPOT
+  at the pinned commits, Ollama, optional crmonitor), `scripts/env.sh`
+  (replaces the local `deps/env.sh`), `scripts/check_setup.py`,
+  `scripts/run_tests.sh` (one pytest process per file), one reproduction
+  script per phase in `scripts/reproduce/`, and a top-level `Makefile`.
+- `requirements/lock.txt`: exact package versions of every result;
+  `requirements/crmonitor-optional.txt` for the Phase 0 rule monitor.
 - Git-ignore rules for datasets (`data/`), model weights and local settings;
   `data/calibration/limits.json` (aggregate statistics, no raw data) is
   tracked.

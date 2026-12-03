@@ -1,0 +1,16 @@
+# OPTIONAL: rule monitor used only by tools/analyze_highenv.py (Phase 0,
+# R_G1-R_G3 robustness of highway-env runs). It is NOT installed into .venv,
+# because commonroad-stl-monitor needs commonroad-drivability-checker>=2025.1,
+# which conflicts with the pinned 2024.2. scripts/setup/06_crmonitor_optional.sh
+# installs these with --no-deps into $SANDRA_DEPS/crmonitor-site, and the
+# analysis is run with PYTHONPATH=$SANDRA_DEPS/crmonitor-site.
+commonroad-stl-monitor==2025.1.1
+commonroad-clcs==2025.2.0
+gpytorch==1.14
+linear-operator
+jaxtyping
+shap==0.48.0
+osqp
+qdldl
+# CPU-only torch (large); installed from the PyTorch CPU index by the script
+torch==2.7.1
