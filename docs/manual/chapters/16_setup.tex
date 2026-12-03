@@ -68,11 +68,11 @@ can be run one by one and re-run safely:
      Set \code{PIP_INDEX_URL} to a mirror if pypi.org is slow.
   \item[Step 2: \code{scripts/setup/02_spot_ltl.sh}] downloads Spot 2.11.6 (LTL to automata),
      configures it for the venv's Python, builds and installs to \code{~/.local}, and links its
-     Python bindings into the venv (10--20 min).
+     Python bindings into the venv (10-20 min).
   \item[Step 3: \code{scripts/setup/03_reach_semantic.sh}] clones
      \code{commonroad-reach-semantic}, branch \code{feature/sandra}, checks out the pinned commit and
      builds it into the venv without build isolation, with \code{CMAKE_POLICY_VERSION_MINIMUM=3.5}
-     and \code{JOBS=4} (10--30 min). \code{REACH_COMMIT=branch} builds the branch head instead.
+     and \code{JOBS=4} (10-30 min). \code{REACH_COMMIT=branch} builds the branch head instead.
   \item[Step 4: \code{scripts/setup/04_spot_sonia.sh}] the same for SPOT (\code{spot-sonia},
      pinned commit).
   \item[Step 5: \code{scripts/setup/05_ollama.sh}] checks Ollama is installed and running and
@@ -106,7 +106,7 @@ The paths are configured in \code{sandra/india/iitd_sites.yaml}. Then
 \code{scripts/reproduce/phase1_convert.sh} writes the scenarios to
 \code{data/scenarios/india/<site>/dt<dt>/strips-<w>/} and \code{lanes/} (each XML with a
 \code{.meta.json} side file holding the vehicle classes). The calibrated limits and the
-class map are committed, so Phases 3--7 need only the conversion.
+class map are committed, so Phases 3-7 need only the conversion.
 
 \section{Running SanDRA}
 
@@ -155,7 +155,7 @@ Script & Needs & What it does, time \\ \midrule
 \code{phase4_strips.sh} & scenarios & strip vs lane actions, 0.7/1.5\,m strips, containment cost; hours \\
 \code{phase5_rules.sh} & scenarios & clearance calibration, rules with both \RIN{3} variants; $\sim$1\,h \\
 \code{phase6_labels.sh} & scenarios & labels and their verification; $\sim$10\,min \\
-\code{phase7_eval.sh} & LLM, scenarios & open-loop conversion and evaluation, closed loop, analysis, figures; 10--12\,h \\
+\code{phase7_eval.sh} & LLM, scenarios & open-loop conversion and evaluation, closed loop, analysis, figures; 10-12\,h \\
 \bottomrule
 \end{tabularx}
 \end{center}

@@ -18,10 +18,10 @@ your own machine, and what is still left to do.
   \item[Ch.~\ref{ch:sandra}] The original SanDRA: architecture, one decision step in detail,
         its actions, formulas, rules and its published results.
   \item[Ch.~\ref{ch:design}] Why SanDRA breaks on lane-less roads and the design of the
-        extension (contributions C1--C6, all configuration flags, the extended architecture).
+        extension (contributions C1-C6, all configuration flags, the extended architecture).
   \item[Ch.~\ref{ch:process}] How the work was organised: fork, phases, rules for commits and
         experiments, documents.
-  \item[Ch.~\ref{ch:phase0}--\ref{ch:phase7}] One chapter per phase (0 to 7): goal, what was
+  \item[Ch.~\ref{ch:phase0}-\ref{ch:phase7}] One chapter per phase (0 to 7): goal, what was
         built, how, the problems met, the numbers obtained and what they mean.
   \item[Ch.~\ref{ch:bugs}] A catalogue of every bug and pitfall, with symptom, cause and fix.
   \item[Ch.~\ref{ch:setup}] Local setup from a fresh machine, and how to reproduce every phase.
@@ -31,7 +31,7 @@ your own machine, and what is still left to do.
 \end{description}
 
 If you only want to \emph{run} the code, read Chapter~\ref{ch:setup}. If you
-want to \emph{understand} it, read Chapters~\ref{ch:intro}--\ref{ch:design} first.
+want to \emph{understand} it, read Chapters~\ref{ch:intro}-\ref{ch:design} first.
 
 \section{Conventions}
 
@@ -63,18 +63,18 @@ SanDRA & \emph{Safe LLM-based Decision making for Automated vehicles using Reach
   method and code of Lin, Illing and Althoff (TUM), IEEE T-ITS 2026, arXiv 2510.06717. ``Original
   SanDRA'' means their code as forked. \\
 Fork & The project's copy of SanDRA on GitHub, \code{neel685/SanDRA}, branch \code{feature/laneless-india}. \\
-Phase 0--7 & The eight work packages of the project, done in order (Chapter~\ref{ch:process}):
+Phase 0-7 & The eight work packages of the project, done in order (Chapter~\ref{ch:process}):
   0 baseline reproduction, 1 data converter, 2 calibration and coverage, 3 per-type set-based prediction,
   4 strip actions, 5 Indian rules and priorities, 6 describer and labeler, 7 evaluation. Each ends with an
   annotated git tag \code{phase-N-...}. \\
-C1--C6 & The six \emph{contributions} of the extension (Chapter~\ref{ch:design}): C1 strips instead of lanes,
+C1-C6 & The six \emph{contributions} of the extension (Chapter~\ref{ch:design}): C1 strips instead of lanes,
   C2 per-vehicle-type calibrated set-based prediction, C3 Indian traffic rules in temporal logic,
   C4 priority-ordered rule relaxation, C5 strip/type-aware scene description and labels,
   C6 lane-less CommonRoad scenarios from drone data plus the converter. \\
-RQ1--RQ6 & Research questions of the plan, one per contribution group: RQ1 does original SanDRA work on
+RQ1-RQ6 & Research questions of the plan, one per contribution group: RQ1 does original SanDRA work on
   lane-less data (baseline E0); RQ3 effect of the strip width (E6); RQ4 effect of per-type prediction (E3);
   RQ5 effect of rule priority (E5); RQ6 effect of the LLM input (describer, fine-tuning; E7). \\
-H1--H5 & The five hypotheses tested in Phase~7 (Section~\ref{sec:hypotheses}). \\
+H1-H5 & The five hypotheses tested in Phase~7 (Section~\ref{sec:hypotheses}). \\
 Level 1/2/3 & Test levels: Level 1 = open loop (one decision on a recorded scene); Level 2 = non-reactive
   closed loop (the ego vehicle drives, the others replay their recordings); Level 3 = reactive closed loop
   (others react; not done). \\
@@ -87,7 +87,7 @@ Level 1/2/3 & Test levels: Level 1 = open loop (one decision on a recorded scene
 Codename & Meaning \\ \midrule \endhead
 E0 & Original SanDRA as the baseline: lane map, lane actions, original prediction and rules. \\
 E1 & Strip map and strip actions, most-likely prediction, no rules: the effect of strips alone. \\
-E2 & Strips with the \emph{unmodified} (default) set-based prediction. Measured without LLM in Phases 1--3. \\
+E2 & Strips with the \emph{unmodified} (default) set-based prediction. Measured without LLM in Phases 1-3. \\
 E3 & Strips with the per-type calibrated set-based prediction (C2), no rules. \\
 E4 & E3 plus the five Indian rules, all strictly enforced. \\
 E5 & E4 with rule priority relaxation (C4): rules may be dropped, lowest priority first. \\
@@ -97,7 +97,7 @@ B1 & Baseline 1, ``DiLu-style'': the LLM's first choice executed \emph{without} 
 B2 & Baseline 2: a \emph{random} ranking of available actions, then verified like E5. Tests whether the LLM adds value. \\
 S1, S2, S3 & Traffic settings, the Indian analogue of the paper's three highway settings. S1: DEL4/DEL5,
   10.5\,m road, freer flow. S2: DEL2/NDA1/NDA2, 14\,m road, medium. S3: DEL3, 14\,m road, congested.\\
-DEL2--DEL5, NDA1, NDA2 & The six recording sites of the IIT Delhi drone dataset (four in Delhi, two in Noida). \\
+DEL2-DEL5, NDA1, NDA2 & The six recording sites of the IIT Delhi drone dataset (four in Delhi, two in Noida). \\
 Setting 1 & In Phase~0: the paper's highway-env setting with 4 lanes and vehicle density 2.0. \\
 \bottomrule
 \end{longtable}
@@ -106,11 +106,11 @@ Setting 1 & In Phase~0: the paper's highway-env setting with 4 lanes and vehicle
 \begin{longtable}{>{\bfseries}p{2.6cm}p{12cm}}
 \toprule
 Codename & Meaning \\ \midrule \endhead
-\RG{1}--\RG{3} & The original German interstate rules: \RG{1} safe distance to the vehicle ahead,
+\RG{1}-\RG{3} & The original German interstate rules: \RG{1} safe distance to the vehicle ahead,
   \RG{2} no unnecessary braking, \RG{3} speed limit. \\
-\RIN{1}--\RIN{5} & The Indian rules of the fork: \RIN{1} safe distance to the leader, \RIN{2} lateral
+\RIN{1}-\RIN{5} & The Indian rules of the fork: \RIN{1} safe distance to the leader, \RIN{2} lateral
   clearance, \RIN{3} speed limit, \RIN{4} overtake on the right, \RIN{5} keep left unless overtaking. \\
-Safety / convenience & Priority classes of the Indian rules. Safety: \RIN{1}--\RIN{3}. Convenience:
+Safety / convenience & Priority classes of the Indian rules. Safety: \RIN{1}-\RIN{3}. Convenience:
   \RIN{4}, \RIN{5}. Convenience rules are dropped first. \\
 Most-likely prediction & Each other vehicle follows one predicted trajectory (constant velocity in
   original SanDRA; the recorded future in open-loop tests). \\

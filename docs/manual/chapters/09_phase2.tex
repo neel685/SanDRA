@@ -3,8 +3,9 @@
 
 \textbf{Goal.} Measure how fast each class of Indian road user really drives and
 accelerates, turn that into SPOT limits, and test whether the resulting
-set-based predictions actually contain what vehicles did. Without this test,
-``formally safe'' would only be a claim.
+set-based predictions contain what the vehicles did. The guarantee of
+set-based verification holds only for vehicles that stay inside their
+predicted occupancy, so this test checks that assumption on real data.
 
 \section{Calibration}
 
@@ -100,9 +101,9 @@ Original SanDRA's default, which keeps M3, misses 1.2\,\% of steps despite its m
 \end{keyidea}
 
 \begin{itemize}
-  \item \textbf{H3 holds}: per-type limits without M3 cover 99.7\,\% of steps (every class
+  \item H3 holds: per-type limits without M3 cover 99.7\,\% of steps (every class
         $\ge$\,99.2\,\%, autos lowest) with a third of the default's area. The area gain is largest
-        for two-wheelers and autos (119--124\,m\textsuperscript{2} $\to$ 24--25\,m\textsuperscript{2}).
+        for two-wheelers and autos (119-124\,m\textsuperscript{2} $\to$ 24-25\,m\textsuperscript{2}).
   \item Lane-change constraints have no effect on the strip map.
   \item The remaining 0.3\,\% misses are vehicles that brake or accelerate beyond their class p99,
         which a p99 limit allows by design.

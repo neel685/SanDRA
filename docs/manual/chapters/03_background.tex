@@ -9,14 +9,14 @@ who know automated driving and formal methods can skim it.
 Automated driving software is usually layered:
 
 \begin{enumerate}
-  \item \textbf{Perception} turns sensor data into a list of road users with
+  \item Perception turns sensor data into a list of road users with
         positions, velocities and sizes, and a map of the road.
-  \item \textbf{Prediction} estimates what the other road users will do next.
-  \item \textbf{Decision making} (tactical planning) picks a manoeuvre:
+  \item Prediction estimates what the other road users will do next.
+  \item Decision making (tactical planning) picks a manoeuvre:
         accelerate, keep speed, brake, change lane, stop.
-  \item \textbf{Motion planning} computes a concrete trajectory (positions over
+  \item Motion planning computes a concrete trajectory (positions over
         time) that carries out the manoeuvre.
-  \item \textbf{Control} makes the vehicle follow the trajectory.
+  \item Control makes the vehicle follow the trajectory.
 \end{enumerate}
 
 SanDRA is a \emph{decision-making} method. It takes perception as given (in
@@ -36,7 +36,7 @@ is a \textbf{scenario}, stored as XML, with:
         is a lane segment given by a left and a right boundary polyline. Lanelets
         know their predecessors and successors (longitudinal connection) and their
         left and right neighbours (adjacency), and in which direction they run.
-  \item \textbf{obstacles}: static or dynamic. A dynamic obstacle has a type
+  \item obstacles: static or dynamic. A dynamic obstacle has a type
         (car, truck, bus, motorcycle, bicycle, pedestrian, \dots), a shape
         (usually a rectangle of length and width), an initial state and a
         prediction (either a trajectory, i.e.\ a state per time step, or a set
@@ -173,7 +173,7 @@ An action is verified if the part of the reachable set that satisfies its formul
 \section{Predicting other road users}
 \label{sec:prediction}
 
-The verifier is only as safe as its prediction. Two kinds are used.
+The verifier's guarantee holds only if its prediction is right. SanDRA uses two kinds.
 
 \paragraph{Most-likely prediction.} Every obstacle follows one trajectory. In
 original SanDRA this is a constant-velocity prediction along the lane
@@ -233,7 +233,7 @@ the German rules; the fork implements its own monitor for the Indian rules
      uses 800 MONA scenarios: one decision per scenario, with the recorded future
      of the others as prediction. highD was used to fine-tune models.
   \item[IIT Delhi UAV dataset] Drone recordings of Indian mixed traffic at six
-     midblock road sections (DEL2--DEL5 in Delhi, NDA1--NDA2 in Noida), 160--195\,m
+     midblock road sections (DEL2-DEL5 in Delhi, NDA1-NDA2 in Noida), 160-195\,m
      long, recorded at 10\,Hz, tracked with the Data-from-Sky software
      (Chapter~\ref{ch:phase1}).
 \end{description}
@@ -252,7 +252,7 @@ With 0 failures in $n$ runs, the upper bound is about $3.84/(n+3.84)$ (20\,\% fo
 \paragraph{Paired Wilcoxon signed-rank test.} To compare two experiments run on
 the same ego vehicles (pairs), the per-pair differences are ranked by size and
 the test asks whether positive and negative differences are balanced. A
-$p$-value below 0.05 is called significant here. With 13--15 pairs only large,
+$p$-value below 0.05 is called significant here. With 13-15 pairs only large,
 consistent effects reach significance.
 
 \paragraph{Mean $\pm$ std.} In the closed-loop tables, $\pm$ is the standard

@@ -22,7 +22,7 @@ had shown a flaw in the strict speed rule. Both were fixed first and Phases~4 an
     \node[white,font=\tiny] at (3.3,3.5) {ego};
     \end{scope}
   }
-  \node[font=\scriptsize,sandragreen!50!black,align=left] at (4,-1.2) {SHIFT\_LEFT\_2 target strips 5--7.\\Ego touches 3--5: formula \textbf{holds}\\without moving.};
+  \node[font=\scriptsize,sandragreen!50!black,align=left] at (4,-1.2) {SHIFT\_LEFT\_2 target strips 5-7.\\Ego touches 3-5: formula \textbf{holds}\\without moving.};
   \node[font=\scriptsize,sandrared,align=left] at (14.2,-1.2) {Same position: strips 3, 4 are\\outside the set: \code{!InLanelet_3} fails.\\The ego must really move.};
 \end{tikzpicture}
 \caption{In reach-semantic, \ccode{InLanelet_i} means ``the footprint touches strip $i$''. A disjunction
@@ -120,13 +120,13 @@ Road users are named by everyday type from the class map and placed by strips re
 vehicle, for example:
 
 \smallskip
-\noindent\emph{``Two-wheeler 1001: in strips 7--8, 2 strips to your left, 9.2\,m ahead, closing at 2.1\,m/s.''}
+\noindent\emph{``Two-wheeler 1001: in strips 7-8, 2 strips to your left, 9.2\,m ahead, closing at 2.1\,m/s.''}
 \smallskip
 
 The ego description gives its strips, the space left and right and the free gaps; each strip action
-is explained with its strips (``shift\_left\_1: move 1 strip to the left, into strips 4--6''). The
+is explained with its strips (``shift\_left\_1: move 1 strip to the left, into strips 4-6''). The
 output schema (top-$k$ ranked pairs, chain of thought) is unchanged. With \flag{rule_set} =
-``india'' the rule prompt lists \RIN{1}--\RIN{5} with the speed limit and the calibrated clearances
+``india'' the rule prompt lists \RIN{1}-\RIN{5} with the speed limit and the calibrated clearances
 at the ego vehicle's speed.
 \end{forkbox}
 
@@ -159,7 +159,7 @@ states, which the original does).
 \toprule
 Setting & Horizon & No strip label & Label verifies & Label unsafe \\ \midrule
 most-likely, no rules & 3\,s & 5.0\,\% & \textbf{95.0\,\%} & 0\,\% \\
-most-likely, \RIN{1}--\RIN{5} & 3\,s & 5.0\,\% & 71.7\,\% & 23.3\,\% \\
+most-likely, \RIN{1}-\RIN{5} & 3\,s & 5.0\,\% & 71.7\,\% & 23.3\,\% \\
 per-type SPOT + follower & 1.6\,s & 13.3\,\% & 60.0\,\% & 26.7\,\% \\
 \bottomrule
 \end{tabular}
@@ -169,12 +169,12 @@ Lateral labels over 3\,s: KEEP\_STRIPS 61.7\,\%, SHIFT\_RIGHT\_1 20.0\,\%, SHIFT
 SHIFT\_LEFT\_2 1.7\,\%; longitudinal: keep 50\,\%, accelerate 30\,\%, decelerate 20\,\%.
 
 \begin{itemize}
-  \item \textbf{The verifier accepts what humans did} under most-likely prediction: no labelled
+  \item The verifier accepts what humans did under most-likely prediction: no labelled
         action is unsafe, which supports the labels and the strip encoding together.
-  \item \textbf{About a quarter of human actions break an Indian rule} as formalised (mostly keep-left
+  \item About a quarter of human actions break an Indian rule as formalised (mostly keep-left
         or speed), so a rule-compliant LLM cannot match the label there.
-  \item \textbf{Per-type SPOT rejects 27\,\% of human actions}: the conservatism is visible.
+  \item Per-type SPOT rejects 27\,\% of human actions: the conservatism is visible.
 \end{itemize}
 
-\textbf{End-to-end check} with qwen3:8b on 3 scenarios: 12--15\,s per call, every ranked pair a valid
+\textbf{End-to-end check} with qwen3:8b on 3 scenarios: 12-15\,s per call, every ranked pair a valid
 strip action and verified safe; the recorded action was in the top 3 in 2 of 3.

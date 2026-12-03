@@ -9,18 +9,18 @@ SanDRA's prediction.
 
 \begin{forkbox}[Per-type SPOT, flag \flag{spot_per_type} (with \flag{use_sonia})]
 \begin{itemize}
-  \item \textbf{Hook}: one branch at the top of the original \code{verify_sonia}; the new code is
+  \item Hook: one branch at the top of the original \code{verify_sonia}; the new code is
         \code{verify_sonia_per_type} / \code{_predict_per_type} in \code{reach.py} and
         \code{sandra/india/set_based.py}, \code{sandra/india/spot_limits.py}.
-  \item \textbf{Limits per class} from \code{limits.json}; autos via the scenario's side table
+  \item Limits per class from \code{limits.json}; autos via the scenario's side table
         (\code{.meta.json}); lane changes allowed; M3 off.
-  \item \textbf{Prediction once per verifier.} The occupancy does not depend on the action, and the
+  \item Prediction once per verifier. The occupancy does not depend on the action, and the
         original's repeated calls found nothing left to predict anyway (Phase~1).
-  \item \textbf{Relevance filter.} Only obstacles whose bounded reachable disc can meet the ego
+  \item Relevance filter. Only obstacles whose bounded reachable disc can meet the ego
         vehicle's are predicted by SPOT; reach radius
         $r = \min(v T + \tfrac12 a T^2,\ \max(v, v_{\max}) T)$ plus half diagonals and 1\,m margin.
         Filtered obstacles keep their recorded trajectory.
-  \item \textbf{Entry-zone phantoms} for vehicles not yet visible (next section).
+  \item Entry-zone phantoms for vehicles not yet visible (next section).
 \end{itemize}
 \end{forkbox}
 
@@ -50,7 +50,7 @@ vehicle within the horizon are not given to SPOT.}
 \end{figure}
 
 SPOT predicts only vehicles present at $t = 0$. Where do the others appear?
-Sampling every 150\,s showed 72--100\,\% of late vehicles first seen within 15\,m of
+Sampling every 150\,s showed 72-100\,\% of late vehicles first seen within 15\,m of
 the road start (NDA1 lowest, because of its ramp). So the first
 \flag{spot_entry_zone}~=~15\,m of every entry lanelet count as unobserved; one
 phantom per lanelet covers it with a rectangular uncertain position, speed in
@@ -91,21 +91,21 @@ column can be a few points low; the default row became 66.7\,\% after the fix):
 \toprule
 M3 & Phantoms & Strips & Lanes & Coverage (Phase 2) \\ \midrule
 off & yes (default) & 63.3\,\% & 70.0\,\% & 99.7\,\% + phantoms \\
-on & yes & 65.0\,\% & -- & \\
-off & no & 73.3\,\% & -- & 99.7\,\% \\
+on & yes & 65.0\,\% & - & \\
+off & no & 73.3\,\% & - & 99.7\,\% \\
 on & no & 75.0\,\% & 98.3\,\% & 97.3\,\% \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \begin{itemize}
-  \item \textbf{Per-type SPOT reduces freezing on strips} (43\,\% $\to$ about 65\,\% not frozen) with
+  \item Per-type SPOT reduces freezing on strips (43\,\% $\to$ about 65\,\% not frozen) with
         50\,\% more safe pairs at equal runtime; the filter passes about 18 of 28 obstacles to SPOT.
-  \item \textbf{The strip map is still more often frozen than the lane map}: with lane actions
+  \item The strip map is still more often frozen than the lane map: with lane actions
         ``follow lane'' on strips means staying in one 1\,m strip. Phase~4 addresses this.
-  \item \textbf{Soundness costs liveness.} Dropping M3 and phantoms gives 75\,\% / 98\,\%, but then
+  \item The sound setting freezes more often. Dropping M3 and phantoms gives 75\,\% / 98\,\%, but then
         2.7\,\% of footprint steps are outside the prediction or rely on future knowledge.
-  \item \textbf{Vehicles closing from behind} freeze many scenarios: without M3 a faster vehicle
+  \item Vehicles closing from behind freeze many scenarios: without M3 a faster vehicle
         behind in a neighbouring strip can reach the ego vehicle whatever it does (example
         \code{IND_DEL2-1_13175_T-27008}: only ``accelerate'' is safe). Whether the ego should be
         responsible for them was raised as a rule question (decided in Phase~4 review: the

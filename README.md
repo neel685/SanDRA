@@ -37,27 +37,27 @@ Technical University of Munich
  </div>
 
 
-## 🛣️ This fork: SanDRA for lane-less Indian mixed traffic
+## This fork: SanDRA for lane-less Indian mixed traffic
 
 This fork (`neel685/SanDRA`, branch `feature/laneless-india`) extends SanDRA to
-roads without lane discipline, using drone recordings of Delhi and Noida
-traffic (IIT Delhi UAV dataset). Every addition sits behind a configuration
-flag whose default keeps the original SanDRA unchanged (checked by a
-golden-output regression test). The original README continues below
-[Setup](#️-setup).
+roads without lane discipline and tests it on drone recordings of traffic in
+Delhi and Noida (the IIT Delhi UAV dataset). Each addition is switched on by a
+configuration flag. With the flags at their defaults the code behaves like the
+original SanDRA, and a golden-output regression test checks that. The original
+README follows below [Setup](#️-setup).
 
-**Start here**
+Where to start:
 
-| | |
+| Document | Link |
 |---|---|
-| 📘 **Manual** (from zero: SanDRA, every phase, every bug fix, setup) | [`docs/manual/sandra_india_manual.pdf`](docs/manual/sandra_india_manual.pdf) (LaTeX sources next to it) |
-| ⚙️ **Setup** (everything except the datasets) | [`docs/india/SETUP.md`](docs/india/SETUP.md) — `scripts/setup/setup_all.sh` |
-| 📊 **Results** per phase | [`docs/india/RESULTS.md`](docs/india/RESULTS.md) |
-| 📝 **Development log** (decisions, bugs, deviations) | [`docs/india/DEVLOG.md`](docs/india/DEVLOG.md) |
-| 🗂️ **Change log** | [`CHANGELOG.md`](CHANGELOG.md) |
-| 💾 **Datasets** (not committed) | [`data/README.md`](data/README.md) |
+| Manual: SanDRA from scratch, every phase, every bug fix, setup | [`docs/manual/sandra_india_manual.pdf`](docs/manual/sandra_india_manual.pdf) (LaTeX sources in the same folder) |
+| Setup of everything except the datasets | [`docs/india/SETUP.md`](docs/india/SETUP.md), script `scripts/setup/setup_all.sh` |
+| Results of each phase | [`docs/india/RESULTS.md`](docs/india/RESULTS.md) |
+| Development log: decisions, bugs, deviations | [`docs/india/DEVLOG.md`](docs/india/DEVLOG.md) |
+| Change log | [`CHANGELOG.md`](CHANGELOG.md) |
+| Datasets (not committed) | [`data/README.md`](data/README.md) |
 
-**Quick start**
+Quick start:
 
 ```bash
 git checkout feature/laneless-india
@@ -67,18 +67,18 @@ python scripts/check_setup.py
 scripts/run_tests.sh            # one pytest process per file
 ```
 
-**What the fork adds** (contributions C1-C6; details in the manual)
+The fork adds six contributions, C1 to C6 (the manual explains each):
 
 | | Contribution | Flag(s) in `SanDRAConfiguration` | Code |
 |---|---|---|---|
-| C1 | Virtual 1 m strips instead of lanes; actions KEEP_STRIPS, SHIFT_LEFT/RIGHT_k, ENTER_GAP | `use_strips`, `strip_width`, `max_shift_k`, `strip_containment` | `sandra/actions.py`, `sandra/verifier.py`, `sandra/utility/road_network.py`, `sandra/india/road.py` |
-| C2 | Per-vehicle-type set-based prediction calibrated on the data | `spot_per_type`, `limits_file`, `spot_limit_level`, `spot_safe_distance`, `spot_entry_zone` | `sandra/india/set_based.py`, `sandra/india/spot_limits.py` |
+| C1 | Virtual 1 m strips instead of lanes, with the actions KEEP_STRIPS, SHIFT_LEFT/RIGHT_k and ENTER_GAP | `use_strips`, `strip_width`, `max_shift_k`, `strip_containment` | `sandra/actions.py`, `sandra/verifier.py`, `sandra/utility/road_network.py`, `sandra/india/road.py` |
+| C2 | Set-based prediction with limits per vehicle type, calibrated on the data | `spot_per_type`, `limits_file`, `spot_limit_level`, `spot_safe_distance`, `spot_entry_zone` | `sandra/india/set_based.py`, `sandra/india/spot_limits.py` |
 | C3 | Indian traffic rules R_IN1-R_IN5 in LTLf | `rule_set = "india"`, `india_*`, `rule_target_*`, `follower_responsible` | `sandra/rules.py`, `sandra/india/rules.py`, `sandra/india/predicates.py` |
-| C4 | Priority-ordered rule relaxation (collision freedom never dropped) | `rule_priority` | `sandra/commonroad/reach.py`, `sandra/decider.py` |
-| C5 | Strip- and type-based scene description; strip labels | `describer_mode = "strip"` | `sandra/india/describer.py`, `sandra/labeler.py` |
-| C6 | Converter: IIT Delhi CSV → lane-less CommonRoad scenarios | — | `sandra/india/iitd.py`, `tools/convert_iitd.py` |
+| C4 | Rules dropped in priority order when no action keeps them all; collision freedom is never dropped | `rule_priority` | `sandra/commonroad/reach.py`, `sandra/decider.py` |
+| C5 | Scene descriptions in strips and road-user types; strip labels of recorded trajectories | `describer_mode = "strip"` | `sandra/india/describer.py`, `sandra/labeler.py` |
+| C6 | Converter from IIT Delhi CSV files to lane-less CommonRoad scenarios | none | `sandra/india/iitd.py`, `tools/convert_iitd.py` |
 
-**Repository map**
+Repository map:
 
 ```
 sandra/                 the SanDRA package (original code + fork changes behind flags)

@@ -1,12 +1,12 @@
 # Local setup
 
-Everything needed to run this fork from a fresh machine, except the datasets
-(their licences are not confirmed, so they are never committed; see
-[`data/README.md`](../../data/README.md)). The full background is in the manual,
+This page covers what you need to run the fork on a fresh machine. The
+datasets are the exception: their licences are not confirmed, so they are never
+committed (see [`data/README.md`](../../data/README.md)). The manual,
 [`docs/manual/sandra_india_manual.pdf`](../manual/sandra_india_manual.pdf),
-chapter "Local setup".
+explains the background in its chapter "Local setup".
 
-Tested on **Ubuntu 22.04 (native and WSL2)**, Python 3.10.12, g++-10 10.5,
+The setup was tested on Ubuntu 22.04 (native and WSL2), Python 3.10.12, g++-10 10.5,
 CMake 3.22 (system) / 4.x (pip), Boost 1.74, 12 GB RAM, RTX 4060 Laptop
 (8 GB) for the local LLM. Other Linux distributions work if you install the
 equivalent packages of step 0. macOS and native Windows are not supported by
@@ -25,7 +25,7 @@ python scripts/check_setup.py       # every line should say OK
 scripts/run_tests.sh                # ~1 min; 2 known upstream failures
 ```
 
-or with make: `make setup`, `make check`, `make test`.
+You can also use make: `make setup`, `make check`, `make test`.
 
 ## What gets installed where
 
@@ -57,17 +57,17 @@ sourcing `scripts/env.sh`.
 | 5 | `scripts/setup/05_ollama.sh` | checks Ollama, pulls `qwen3:8b` | 5 min |
 | 6 | `scripts/setup/06_crmonitor_optional.sh` | optional: crmonitor for Phase 0 rule monitoring | 5 min |
 
-Every step can be re-run; it reuses what is already there.
+You can re-run any step; it reuses what is already built.
 
 ### LLM
 
-- **Local (used for every result):** Ollama with `qwen3:8b`, reasoning off,
-  90 s timeout. In code: `SanDRAConfiguration(use_ollama=True,
+- Every result of the fork used a local model: Ollama with `qwen3:8b`,
+  reasoning off, 90 s timeout. In code: `SanDRAConfiguration(use_ollama=True,
   model_name="qwen3:8b", ollama_think=False, llm_timeout=90)`; on the
   command line of the tools: `--ollama qwen3:8b --no-think --timeout 90`.
   Expect 11-15 s per decision on an 8 GB laptop GPU.
-- **OpenAI:** `export OPENAI_API_KEY=...` and keep `use_ollama=False`
-  (`model_name="gpt-4o"`). Paid; not used for any result of the fork.
+- For OpenAI models, `export OPENAI_API_KEY=...` and keep `use_ollama=False`
+  (`model_name="gpt-4o"`). These calls are paid; no result of the fork used them.
 
 ### Data
 
@@ -81,8 +81,8 @@ re-run.
 
 ## Reproducing the results
 
-One script per phase in [`scripts/reproduce/`](../../scripts/reproduce/)
-(`make phase0` ... `make phase7`); the commands are exactly those behind
+[`scripts/reproduce/`](../../scripts/reproduce/) has one script per phase
+(`make phase0` ... `make phase7`) with the commands that produced
 [`RESULTS.md`](RESULTS.md). Phases 0 and 7 call the LLM and take hours.
 
 ## Troubleshooting

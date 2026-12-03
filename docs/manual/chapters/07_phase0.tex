@@ -3,8 +3,8 @@
 
 \textbf{Goal.} Get the original SanDRA running on a laptop, with a free local
 LLM, and check that it reproduces the paper's closed-loop results (Table~IV,
-setting~1) before changing anything. A baseline that cannot be reproduced
-makes every later comparison meaningless.
+setting~1) before changing anything, because every later comparison is made against
+this baseline.
 
 \section{Environment}
 
@@ -13,20 +13,20 @@ Poetry 2.5.2, Ollama 0.40.19. Building the dependencies raised several
 problems, all solved without touching their code:
 
 \begin{itemize}
-  \item \textbf{Stale lock file.} Upstream's \code{poetry.lock} does not match its
+  \item Stale lock file. Upstream's \code{poetry.lock} does not match its
         \code{pyproject.toml}; regenerating it was avoided. Packages were installed
         with pip into \code{.venv} at the versions pinned in \code{poetry.lock};
         added by hand: \code{commonroad-prediction} 0.1.1 (0.1.2 needs a newer
         drivability checker that conflicts with the lock), \code{psutil} 6.1.1,
         \code{ollama}, \code{line_profiler_pycharm}. The exact result is now in
         \code{requirements/lock.txt}.
-  \item \textbf{Slow PyPI.} pypi.org was very slow from this network; wheels
+  \item Slow PyPI. pypi.org was very slow from this network; wheels
         came from mirrors, and every file's SHA-256 hash was checked against the
         lock file or the PyPI JSON API before an offline install.
-  \item \textbf{Spot} (the LTL library reach-semantic needs) was built from source
+  \item Spot (the LTL library reach-semantic needs) was built from source
         into \code{~/.local}, with a \code{.pth} file so the virtualenv sees its
         Python bindings.
-  \item \textbf{commonroad-reach-semantic} (\code{feature/sandra}, commit
+  \item commonroad-reach-semantic (\code{feature/sandra}, commit
         \code{0903148}) and \textbf{spot-sonia} (\code{1e20d8a}) were cloned and built
         next to the repository. The reach build needs \code{cmake>=3.24}; pip's
         CMake 4 then needs \code{CMAKE_POLICY_VERSION_MINIMUM=3.5} for the bundled
@@ -48,7 +48,7 @@ prompt has about 2400 tokens.
 \textbf{Symptom:} one decision took about 135\,s, so a 31-step episode would take over an hour.
 \textbf{Cause:} Qwen3's default reasoning mode wrote about 16k characters of hidden ``thinking''.
 \textbf{Fix:} a new flag \flag{ollama_think} (default None, request unchanged) passes
-\code{think=False} to \code{ollama.chat}; schema-valid rankings then take 11--20\,s.
+\code{think=False} to \code{ollama.chat}; schema-valid rankings then take 11-20\,s.
 A first attempt with a custom Modelfile template that strips the thinking tags
 broke Ollama's JSON-grammar output and was dropped. The \code{ollama} client was
 raised to $\ge 0.5$, where \code{think} exists.
@@ -134,31 +134,31 @@ SB, no rules & paper & 100\,\% & 30.0 & 25.0 & 16.2 & 30.0 & 16.5 & 113.6 & 3.8\
  & ours & 100\,\% & 30.0 & 26.7 & 21.5 & 30.0 & 18.2 & 92.5 & 9.0\,\% \\
 SB, rules & paper & 100\,\% & 30.0 & 28.4 & 25.3 & 30.0 & 20.8 & 85.6 & 25.9\,\% \\
  & ours & 100\,\% & 30.0 & 29.0 & 25.0 & 30.0 & 24.0 & 73.3 & 21.3\,\% \\
-DiLu (paper) & cited & 93.3\,\% & 27.7 & 15.7 & 24.4 & 27.7 & 12.3 & 116.5 & -- \\
+DiLu (paper) & cited & 93.3\,\% & 27.7 & 15.7 & 24.4 & 27.7 & 12.3 & 116.5 & - \\
 \bottomrule
 \end{tabular}
 \end{center}
 \noindent ML = most-likely, SB = set-based; distance in metres over finished runs.
 
 \begin{itemize}
-  \item \textbf{Safety and rule compliance reproduce}: success, collision-free steps and
-        \RG{1}--\RG{3} agree within one standard deviation (except set-based \RG{2}
+  \item Safety and rule compliance reproduce: success, collision-free steps and
+        \RG{1}-\RG{3} agree within one standard deviation (except set-based \RG{2}
         without rules). As in the paper, the only collision is with most-likely prediction
         and no rules (seed 8765).
-  \item \textbf{The paper's trends reproduce}: rules raise compliance and the fail-safe
+  \item The paper's trends reproduce: rules raise compliance and the fail-safe
         share (about 10\,\% $\to$ 21\,\%; paper 5\,\% $\to$ 25\,\%) and shorten the distance
         by the same ratio (0.80/0.79 vs paper 0.74/0.75).
-  \item \textbf{Distance is 12--28\,m lower} everywhere: the local model is more cautious than
-        GPT-4o (it ranks decelerate first in 33--37\,\% of steps without rules).
-  \item Top-1 action verified: 71--81\,\%; runtime 417--468\,s per 30\,s run, mostly LLM time.
-  \item \textbf{Observed upstream behaviour} (not changed): \code{retries} in
+  \item Distance is 12-28\,m lower everywhere: the local model is more cautious than
+        GPT-4o (it ranks decelerate first in 33-37\,\% of steps without rules).
+  \item Top-1 action verified: 71-81\,\%; runtime 417-468\,s per 30\,s run, mostly LLM time.
+  \item Observed upstream behaviour (not changed): \code{retries} in
         \code{get_structured_response} is never decremented (a model that keeps returning invalid JSON
         is retried forever); the describer prints ``Failed to compute curvilinear distance'';
         with rules, seed 4213 step 0 is unsafe for every action because the ego starts 6.3\,m
         behind a vehicle at 25\,m/s and \RG{1}'s reaction-time term alone is 7.5\,m.
 \end{itemize}
 
-\textbf{Verdict.} The original pipeline reproduces Table~IV setting 1 in safety, rule
+In summary, the original pipeline reproduces Table~IV setting 1 in safety, rule
 compliance and the effect of each component; absolute distance is lower with the weaker
 local model. A GPT-4o run (estimated at about US\$13 for this grid) was not done.
 DiLu was not re-run; its numbers above are cited from the paper.

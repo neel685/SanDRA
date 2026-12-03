@@ -26,7 +26,7 @@ code at the fork point (upstream \code{develop}, commit \code{bb704f4}).
   \draw[arr] (safe.north) -- ++(0,0.45) -| node[pos=0.25,above,font=\footnotesize]{no: try the next pair} ($(ltl.north west)+(0.4,0)$);
   \draw[arr,dashed] (reach) -- node[right,font=\footnotesize]{no pair left} (fs);
 \end{tikzpicture}
-\caption{One SanDRA decision step. The LLM proposes, the verifier disposes.}
+\caption{One SanDRA decision step. The LLM ranks the actions; the verifier decides which one runs.}
 \label{fig:sandra-pipeline}
 \end{figure}
 
@@ -36,24 +36,24 @@ The step is implemented in \code{Decider.decide} in \code{sandra/decider.py}; th
 highway-env loop is \code{HighEnvDecider} in \code{sandra/highenv/decider.py}.
 
 \begin{enumerate}
-  \item \textbf{Describe.} The describer (\code{sandra/commonroad/describer.py},
+  \item Describe. The describer (\code{sandra/commonroad/describer.py},
         \code{CommonRoadDescriber}; base class in \code{sandra/describer.py})
         writes a system prompt (role of the driver, available actions with their
         meaning, optionally the traffic rules, the last executed actions) and a
         user prompt (the ego vehicle's speed and lane, each nearby vehicle's lane,
         distance, relative speed and time-to-collision from CommonRoad-CriMe) and
         a JSON schema for the answer.
-  \item \textbf{Ask the LLM.} \code{get_structured_response} (\code{sandra/llm.py})
+  \item Ask the LLM. \code{get_structured_response} (\code{sandra/llm.py})
         sends the prompts to OpenAI or Ollama, with a timeout enforced by
         \code{SIGALRM}. The answer contains a chain of thought and the
         \code{best_combination}, \code{second_best_combination} and
         \code{third_best_combination}, each a pair (longitudinal, lateral).
-  \item \textbf{Parse} the ranking into $k = 3$ pairs
+  \item Parse the ranking into $k = 3$ pairs
         (\code{Decider._parse_action_ranking}).
-  \item \textbf{Verify} each pair in order with the \code{ReachVerifier}
+  \item Verify each pair in order with the \code{ReachVerifier}
         (\code{sandra/commonroad/reach.py}). The first pair that returns
         \code{VerificationStatus.SAFE} is returned and executed.
-  \item \textbf{Fail-safe.} If no pair verifies, the decider returns
+  \item Fail-safe. If no pair verifies, the decider returns
         (DECELERATE, FOLLOW\_LANE). In highway-env the vehicle controller is
         made more aggressive for this case (stronger braking gains).
 \end{enumerate}
@@ -150,7 +150,7 @@ Most-likely, no rules & 83.3\,\% & 28.5 & 23.3 & 21.7 & 28.5 & 15.3 & 114.4\,m &
 Most-likely, rules & 100.0\,\% & 30.0 & 28.5 & 26.8 & 30.0 & 20.0 & 84.4\,m & 25.2\,\% \\
 Set-based, no rules & 100.0\,\% & 30.0 & 25.0 & 16.2 & 30.0 & 16.5 & 113.6\,m & 3.8\,\% \\
 Set-based, rules & 100.0\,\% & 30.0 & 28.4 & 25.3 & 30.0 & 20.8 & 85.6\,m & 25.9\,\% \\
-DiLu (memory off) & 93.3\,\% & 27.7 & 15.7 & 24.4 & 27.7 & 12.3 & 116.5\,m & -- \\
+DiLu (memory off) & 93.3\,\% & 27.7 & 15.7 & 24.4 & 27.7 & 12.3 & 116.5\,m & - \\
 \bottomrule
 \end{tabular}
 \end{center}

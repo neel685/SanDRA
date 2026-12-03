@@ -31,7 +31,7 @@ talks about lanes; its prediction of other vehicles assumes they follow their
 lanes. It was developed and tested on German highways (the highway-env
 simulator and the MONA and highD drone datasets).
 
-\textbf{Indian urban traffic is lane-less.} Lane markings, where they exist,
+Indian urban traffic has no lane discipline. Lane markings, where they exist,
 are not followed. Two-wheelers (motorcycles and scooters, the most common
 vehicles) filter between cars, auto-rickshaws drift across the road, buses and
 trucks take whatever space they need, and vehicles drive side by side at small
@@ -53,7 +53,7 @@ recordings of Delhi and Noida traffic.
 
 \section{What this project contributes}
 
-The extension has six parts, called C1--C6 throughout (details in
+The extension has six parts, called C1-C6 throughout (details in
 Chapter~\ref{ch:design}):
 
 \begin{description}[leftmargin=1cm]
@@ -66,7 +66,7 @@ Chapter~\ref{ch:design}):
      auto, car, light/heavy truck, bus, \dots) gets speed and acceleration
      limits measured from the data, and the resulting predictions are checked
      to cover what vehicles really did.
-  \item[C3] \textbf{Indian traffic rules in temporal logic} (\RIN{1}--\RIN{5}),
+  \item[C3] \textbf{Indian traffic rules in temporal logic} (\RIN{1}-\RIN{5}),
      based on the Motor Vehicles (Driving) Regulations, 2017, with strip-aware
      meanings of ``ahead'' and ``beside''.
   \item[C4] \textbf{Priority-ordered rule enforcement.} When no action keeps all
@@ -83,7 +83,7 @@ original SanDRA exactly; a regression test checks this.
 
 \section{Main findings}
 
-The full results are in Chapters~\ref{ch:phase0}--\ref{ch:phase7}. In short:
+Chapters~\ref{ch:phase0}-\ref{ch:phase7} give the full results. The main ones:
 
 \begin{itemize}
   \item The original SanDRA was reproduced on its own benchmark with a free
@@ -108,7 +108,7 @@ The full results are in Chapters~\ref{ch:phase0}--\ref{ch:phase7}. In short:
         to the extension is not statistically significant with 15 runs each.
 \end{itemize}
 
-\section{Scope and honesty}
+\section{Scope and limits}
 
 This is a research prototype. Several limits recur through the manual:
 the safety guarantee holds only within the modelled limits of the other road

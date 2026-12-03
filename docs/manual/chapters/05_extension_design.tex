@@ -6,18 +6,18 @@
 Every component of SanDRA assumes lanes:
 
 \begin{itemize}
-  \item \textbf{Actions} are lane actions. On a road where nobody keeps lanes,
+  \item Actions are lane actions. On a road where nobody keeps lanes,
         ``follow the lane'' is either meaningless (on a 3.5\,m lane map a
         two-wheeler and a car share a lane) or impossible (lanes are not
         where vehicles are).
-  \item \textbf{\RG{1}} finds the vehicle ahead \emph{in the same lanelet}. A
+  \item \RG{1} finds the vehicle ahead \emph{in the same lanelet}. A
         two-wheeler half a metre to the side, overlapping the ego vehicle's
         path, is not ``ahead'' for it.
-  \item \textbf{The rules are German}: no keep-left, no overtaking side, no
+  \item The rules are German: no keep-left, no overtaking side, no
         lateral clearance.
-  \item \textbf{The describer} talks in lanes and knows only CommonRoad's
+  \item The describer talks in lanes and knows only CommonRoad's
         vehicle types (it even raises an error on motorcycles, Phase~7).
-  \item \textbf{SPOT} uses one car-like limit set for all vehicles and
+  \item SPOT uses one car-like limit set for all vehicles and
         lane-based occupancy models (M2, M3) that assume lane discipline.
 \end{itemize}
 
@@ -26,7 +26,7 @@ lane assumptions and lose the guarantee, or drop them and freeze.
 
 \section{The six contributions}
 
-\subsection*{C1 -- Virtual strips instead of lanes}
+\subsection*{C1: Virtual strips instead of lanes}
 
 \begin{figure}[H]
 \centering
@@ -51,13 +51,13 @@ lane assumptions and lose the guarantee, or drop them and freeze.
   % gap
   \draw[sandrared,thick,decorate,decoration={brace,amplitude=4pt}] (13.1,9.95) -- (13.1,7.05);
   \node[right,font=\scriptsize,sandrared,align=left] at (13.3,8.5) {free gap\\(ENTER\_GAP)};
-  \node[right,font=\scriptsize,sandrablue,align=left] at (13.3,3.5) {strips 3--5:\\KEEP\_STRIPS};
-  \node[right,font=\scriptsize,sandragreen,align=left] at (13.3,5.8) {strips 5--7:\\SHIFT\_LEFT\_2};
+  \node[right,font=\scriptsize,sandrablue,align=left] at (13.3,3.5) {strips 3-5:\\KEEP\_STRIPS};
+  \node[right,font=\scriptsize,sandragreen,align=left] at (13.3,5.8) {strips 5-7:\\SHIFT\_LEFT\_2};
   \draw[arr] (0.2,-0.9) -- node[below,font=\scriptsize]{direction of travel} (3,-0.9);
 \end{tikzpicture}
 \caption{The strip map. The carriageway is cut into 1\,m strips (lanelets). The ego vehicle's
-footprint touches strips 3--5; KEEP\_STRIPS keeps it within them, SHIFT\_LEFT\_2 moves the set to
-strips 5--7, ENTER\_GAP targets the nearest free lateral interval ahead that is wide enough.
+footprint touches strips 3-5; KEEP\_STRIPS keeps it within them, SHIFT\_LEFT\_2 moves the set to
+strips 5-7, ENTER\_GAP targets the nearest free lateral interval ahead that is wide enough.
 Left is up (the dataset's roads are drawn with the left edge on top).}
 \label{fig:strips}
 \end{figure}
@@ -81,7 +81,7 @@ converter (C6); the lane map of the same road (3.5\,m lanes) is built too, for
 the baseline. Flags: \flag{use_strips}, \flag{strip_width},
 \flag{max_shift_k}, \flag{strip_containment}.
 
-\subsection*{C2 -- Per-type, data-calibrated set-based prediction}
+\subsection*{C2: Per-type, data-calibrated set-based prediction}
 
 Each vehicle class gets SPOT limits measured from the data: the 99th
 percentile of speed, of longitudinal acceleration and braking, and of the total
@@ -95,7 +95,7 @@ obstacles that can physically reach the ego vehicle within the horizon are
 passed to SPOT. Flags: \flag{spot_per_type}, \flag{limits_file},
 \flag{spot_limit_level}, \flag{spot_safe_distance}, \flag{spot_entry_zone}.
 
-\subsection*{C3 -- Indian traffic rules in LTLf}
+\subsection*{C3: Indian traffic rules in LTLf}
 
 Five rules (\code{IndianRule}), each with its source clause in the Motor
 Vehicles (Driving) Regulations, 2017 and a priority class:
@@ -122,7 +122,7 @@ vehicle in the ego vehicle's own strips. Flags: \flag{rule_set}~=~\code{"india"}
 \flag{india_left_portion}, \flag{rule_target_range},
 \flag{rule_max_targets}, \flag{follower_responsible}.
 
-\subsection*{C4 -- Priority-ordered rule enforcement}
+\subsection*{C4: Priority-ordered rule enforcement}
 
 With \flag{rule_priority}: verify all $k$ candidates with all rules; if none
 passes, drop the lowest-priority remaining rule and verify again, until a
@@ -131,16 +131,16 @@ candidate passes or no rule is left. Convenience rules go first (\RIN{5}, then
 Collision freedom is not a rule and is never dropped. Which rules were dropped
 is logged.
 
-\subsection*{C5 -- Strip- and type-aware description and labels}
+\subsection*{C5: Strip- and type-aware description and labels}
 
 \flag{describer_mode}~=~\code{"strip"} describes road users by everyday type
-(``two-wheeler'', ``auto'', ``bus'') and by strips (``in strips 7--8, 2 strips
+(``two-wheeler'', ``auto'', ``bus'') and by strips (``in strips 7-8, 2 strips
 to your left, 9.2\,m ahead, closing at 2.1\,m/s''), explains every available
 strip action, and lists the Indian rules. \code{StripTrajectoryLabeler}
 labels recorded trajectories with strip actions. Optional: LoRA fine-tuning on
 Indian labels (not done).
 
-\subsection*{C6 -- Lane-less scenarios from drone data}
+\subsection*{C6: Lane-less scenarios from drone data}
 
 \code{tools/convert_iitd.py} turns the IIT Delhi CSV files into CommonRoad
 scenarios with a straight strip map and a lane map of the same road, one ego
@@ -157,7 +157,7 @@ recorded trajectories.
   \node[newblock,right=of scen] (desc) {\textbf{C5} Strip describer\\\footnotesize types, strips, gaps,\\\footnotesize Indian rules};
   \node[block,right=of desc] (llm) {LLM\\\footnotesize top-3 pairs};
   \node[newblock,below=1.2cm of llm] (act) {\textbf{C1} strip actions\\\footnotesize \code{EgoStripNetwork}\\\footnotesize $\to$ InLanelet sets};
-  \node[newblock,left=of act] (rules) {\textbf{C3} \RIN{1}--\RIN{5}\\\footnotesize formulas, widening,\\\footnotesize speed cap, followers};
+  \node[newblock,left=of act] (rules) {\textbf{C3} \RIN{1}-\RIN{5}\\\footnotesize formulas, widening,\\\footnotesize speed cap, followers};
   \node[block,left=of rules] (reach) {reach-semantic\\\footnotesize verification};
   \node[newblock,left=of reach] (pred) {\textbf{C2} per-type SPOT\\\footnotesize limits.json, phantoms,\\\footnotesize relevance filter};
   \node[newblock,below=1.1cm of reach] (prio) {\textbf{C4} priority relaxation\\\footnotesize drop \RIN{5}, \RIN{4}, \RIN{3}, \RIN{2}, \RIN{1}};
@@ -167,7 +167,7 @@ recorded trajectories.
   \draw[arr] (pred) -- (reach); \draw[arr] (reach) -- (prio); \draw[arr] (prio) -- (exec);
   \draw[arr] (scen.south) |- (pred.north);
 \end{tikzpicture}
-\caption{The extended pipeline. Green boxes are new (C1--C6); the decision loop of
+\caption{The extended pipeline. Green boxes are new (C1-C6); the decision loop of
 Figure~\ref{fig:sandra-pipeline} is unchanged.}
 \end{figure}
 
@@ -198,7 +198,7 @@ Flag & Default & Phase & Effect \\ \midrule \endhead
 \flag{spot_entry_zone} & 15\,m & 3 & length of the unobserved entry zones covered by phantoms \\
 \flag{describer_mode} & ``lane'' & 6 & ``strip'' = \code{StripDescriber} \\
 \flag{describer_max_road_users} & 15 & 6 & road users in the strip prompt \\
-\flag{rule_set} & ``interstate'' & 5 & ``india'' = \RIN{1}--\RIN{5} \\
+\flag{rule_set} & ``interstate'' & 5 & ``india'' = \RIN{1}-\RIN{5} \\
 \flag{rule_priority} & False & 5 & priority relaxation (C4) \\
 \flag{follower_responsible} & False & 5 & followers' occupancy cut from the ego vehicle's strips \\
 \flag{india_speed_limit} & 50\,km/h & 5 & \RIN{3} limit \\
@@ -248,7 +248,7 @@ Phase~1 for what the data showed).
 \paragraph{Hypotheses.}
 \begin{description}[leftmargin=1cm]
   \item[H1] E0 has a high fail-safe rate and low \SafeK{k} on lane-less data.
-  \item[H2] E3--E5 reduce the fail-safe rate and increase distance versus E0, with zero collisions under set-based prediction.
+  \item[H2] E3-E5 reduce the fail-safe rate and increase distance versus E0, with zero collisions under set-based prediction.
   \item[H3] Per-type SPOT reaches near-complete coverage ($\ge 99\,\%$) with smaller occupancy than the default.
   \item[H4] E5 has a lower fail-safe rate than E4 in S3 (congested).
   \item[H5] B1 (unverified) has collisions or rule violations that E5 does not.

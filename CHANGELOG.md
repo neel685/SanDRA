@@ -3,9 +3,14 @@
 All notable changes to this fork are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased – lane-less India extension]
+## [Unreleased: lane-less India extension]
 
 ### Changed
+- Documentation prose (README section, SETUP, DEVLOG, RESULTS, CHANGELOG,
+  data README, manual) reworded in plainer language: no dashes as
+  connectors, no bold lead-ins on list items, contrasts and summary lines
+  replaced by direct statements. Numbers, code and commands are unchanged.
+- `data/README.md` now lists `limits.json` among the committed files.
 - `COMMONROAD_REACH_SEMANTIC_ROOT` is read from the environment variable of
   the same name, falling back to the original hard-coded path.
 - `ollama` client requirement raised from `~0.4.7` to `>=0.5,<0.7`, the
@@ -25,7 +30,7 @@ All notable changes to this fork are documented here. The format follows
   (`SanDRAConfiguration.strip_containment`, default on). reach-semantic's
   `InLanelet_i` holds as soon as the footprint touches strip i, so the
   Phase 4 disjunctions were satisfied by any trajectory that touched one
-  strip of the set: a car spanning strips 3–5 satisfied SHIFT_LEFT_2
+  strip of the set: a car spanning strips 3-5 satisfied SHIFT_LEFT_2
   ([5, 6, 7]) without moving, together with KEEP_STRIPS. The formulas now
   forbid every strip outside the set (`!InLanelet_j`); ENTER_GAP uses the
   gap's strips, and a shift clipped at the road edge to less than the ego
@@ -73,7 +78,7 @@ All notable changes to this fork are documented here. The format follows
   highway-env grid of `highwayenv_run.py`, writing results in the layout the
   `experiments/` scripts expect.
 - `tools/analyze_highenv.py`: closed-loop metrics per configuration in the
-  layout of Table IV (success, collision-free steps, R_G1–R_G3 and
+  layout of Table IV (success, collision-free steps, R_G1-R_G3 and
   all-rule compliant steps per run, distance, fail-safe share), plus top-1
   verified share and runtime, following the `experiments/` scripts, for any
   result directory and model, using the current crmonitor API.
@@ -85,7 +90,7 @@ All notable changes to this fork are documented here. The format follows
   occupies.
 - `tools/convert_iitd.py` and `sandra/india/iitd.py`: IIT Delhi UAV CSV to
   CommonRoad scenarios on a strip map and a lane map of the same road
-  (carriageway selection, road-axis alignment, Savitzky–Golay smoothing,
+  (carriageway selection, road-axis alignment, Savitzky-Golay smoothing,
   resampling to any Δt, ego vehicle and goal as in the MONA scenarios), with
   a `.meta.json` per scenario holding obstacle classes and the auto IDs.
 - `data/calibration/class_map.yaml`: configurable vehicle classes (dataset
@@ -136,14 +141,14 @@ All notable changes to this fork are documented here. The format follows
   held-out scenarios per map and SPOT setting, with ablation options
   (`docs/india/tables/phase3_setbased*.md`); `docs/india/RESULTS.md`,
   Phase 3.
-- `sandra.rules.IndianRule`: rules R_IN1–R_IN5 for lane-less Indian traffic
+- `sandra.rules.IndianRule`: rules R_IN1-R_IN5 for lane-less Indian traffic
   (safe distance, lateral clearance, speed limit, overtake on the right,
   keep left) with their source clauses of the Motor Vehicles (Driving)
   Regulations, 2017, priority classes (safety / convenience) and
   `relaxation_order`. The clauses are marked UNVERIFIED: only an unverified
   copy of the regulations could be retrieved. `InterstateRule` is unchanged.
-- Verification of R_IN1–R_IN5 behind `SanDRAConfiguration.rule_set =
-  "india"` (default `"interstate"`: R_G1–R_G3 as before), with
+- Verification of R_IN1-R_IN5 behind `SanDRAConfiguration.rule_set =
+  "india"` (default `"interstate"`: R_G1-R_G3 as before), with
   `india_speed_limit`, `india_left_portion`, `rule_target_range` and
   `rule_max_targets` (`sandra/india/rules.py`). Targets are strip-aware: the
   leader overlaps one of the ego vehicle's strips, vehicles to pass are
@@ -188,7 +193,7 @@ All notable changes to this fork are documented here. The format follows
   current step are described, nearest first (`describer_max_road_users`,
   15), with a time-to-collision along the road for those sharing a strip.
   The output schema is unchanged. With `rule_set = "india"` the traffic-rule
-  prompt (both describer modes) lists R_IN1–R_IN5 with the speed limit and the
+  prompt (both describer modes) lists R_IN1-R_IN5 with the speed limit and the
   calibrated clearances at the ego vehicle's speed.
 - The decider accepts strip actions in the LLM's ranking when `use_strips` is
   on (`Decider._lateral_action`); lane maps parse only lane actions, as before.
@@ -203,7 +208,7 @@ All notable changes to this fork are documented here. The format follows
 - `tools/label_eval.py`: strip action labels of the recorded ego trajectories
   of the held-out scenarios and whether the labelled pair verifies, per
   setting (`docs/india/tables/phase6_labels.md`).
-- `tools/rules_eval.py`: R_IN1–R_IN5 one by one and in the cumulative sets
+- `tools/rules_eval.py`: R_IN1-R_IN5 one by one and in the cumulative sets
   of rule priority relaxation, with and without follower responsibility, on
   held-out scenarios (`docs/india/tables/phase5_rules_eval.md`). Every
   scenario and setting runs in a child process, so a C++ abort of
@@ -219,7 +224,7 @@ All notable changes to this fork are documented here. The format follows
   map of converted Indian scenarios (baseline E0). The original raises on
   motorcycles; they are described like the other vehicles. Everything else
   is inherited, and `CommonRoadDescriber` is unchanged.
-- `sandra.india.monitor.RuleMonitor`: robustness of R_IN1–R_IN5 at one step
+- `sandra.india.monitor.RuleMonitor`: robustness of R_IN1-R_IN5 at one step
   of an executed trajectory, in the strip frame (gap to the leader minus the
   safe distance, lateral gap minus the calibrated clearance, speed limit
   minus speed, passing side, distance to the keep-left portion). The
@@ -269,5 +274,5 @@ All notable changes to this fork are documented here. The format follows
   B2 (15 runs each) and E4 (5 runs, S3). The closed-loop analysis counts
   dropped rules on the steps with a verified action only.
 - `docs/india/RESULTS.md`, Phase 7: setup, deviations, open- and closed-loop
-  results, hypotheses H1–H5 and the extension metrics; `docs/india/DEVLOG.md`,
+  results, hypotheses H1-H5 and the extension metrics; `docs/india/DEVLOG.md`,
   2026-12-03.

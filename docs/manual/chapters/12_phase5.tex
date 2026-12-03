@@ -89,17 +89,17 @@ footprints) and are dropped. The 5th percentile per speed bin and type:
 \begin{center}\small
 \begin{tabular}{lrrrrr}
 \toprule
-Neighbour & 0--3\,m/s & 3--6 & 6--9 & 9--12 & $\ge$12 \\ \midrule
+Neighbour & 0-3\,m/s & 3-6 & 6-9 & 9-12 & $\ge$12 \\ \midrule
 Car & 0.11 & 0.14 & 0.32 & 0.31 & 0.33 \\
 M2W & 0.04 & 0.06 & 0.19 & 0.28 & 0.49 \\
 M3W & 0.11 & 0.15 & 0.30 & 0.42 & 0.62 \\
 Bus & 0.39 & 0.54 & 0.47 & 0.97 & 0.70 \\
-LCV / HCV & \multicolumn{5}{c}{0.05--0.23} \\
+LCV / HCV & \multicolumn{5}{c}{0.05-0.23} \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Drivers keep 4--40\,cm at low speed and more as speed rises; buses get the widest
+Drivers keep 4-40\,cm at low speed and more as speed rises; buses get the widest
 berth. Bicycle and pedestrian cells are thin and use pooled values. Stored in
 \code{limits.json}.
 
@@ -138,7 +138,7 @@ child process since.
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[node distance=0.6cm]
-  \node[block] (a) {active rules $\leftarrow$ \RIN{1}--\RIN{5}};
+  \node[block] (a) {active rules $\leftarrow$ \RIN{1}-\RIN{5}};
   \node[block,below=of a] (b) {verify all $k$ candidates with the active rules};
   \node[decision,below=of b] (c) {any safe?};
   \node[block,right=1.5cm of c] (d) {execute first safe candidate;\\log dropped rules};
@@ -161,14 +161,14 @@ were later re-run with the corrected strip encoding and the \RIN{3} variant
 (Chapter~\ref{ch:corrections}); the first evaluation found:
 
 \begin{itemize}
-  \item \textbf{Follower responsibility halves the frozen scenarios} under per-type SPOT
+  \item Follower responsibility halves the frozen scenarios under per-type SPOT
         (31.7\,\% $\to$ 16.7\,\%; mean safe pairs 8.2 $\to$ 11.2).
-  \item \textbf{\RIN{3} dominated for a trivial reason}: 15\,\% of the scenarios start above
+  \item \RIN{3} froze scenarios mostly because of their starting speed: 15\,\% of the scenarios start above
         50\,km/h; under most-likely prediction its 9 freezes were exactly these 9 scenarios, because
         \code{G(v <= limit)} is false at the first step whatever the ego does. Priority then
-        uselessly dropped \RIN{5} and \RIN{4} first. This led to the \RIN{3} variant.
-  \item Convenience rules almost never decide alone; \RIN{1} and \RIN{2} cost 7--9\,\% and 1--5\,\%
-        of the safe pairs. Runtime unchanged (0.02--0.06\,s per verification).
+        dropped \RIN{5} and \RIN{4} first, which could not help. This led to the \RIN{3} variant.
+  \item Convenience rules almost never decide alone; \RIN{1} and \RIN{2} cost 7-9\,\% and 1-5\,\%
+        of the safe pairs. Runtime unchanged (0.02-0.06\,s per verification).
 \end{itemize}
 
 Tests: \code{test/india/test_india_rules.py} (rule table and order, defaults,
