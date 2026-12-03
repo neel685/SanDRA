@@ -1,0 +1,120 @@
+% SanDRA for lane-less Indian mixed traffic: the complete project manual.
+% Build: make -C docs/manual   (or: latexmk -pdf sandra_india_manual.tex)
+\PassOptionsToPackage{obeyspaces,spaces}{url}
+\documentclass[11pt,a4paper,oneside]{book}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,calc,backgrounds,decorations.pathreplacing,patterns}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage{bookmark}
+
+\makeatletter
+\renewcommand{\chaptermark}[1]{\markboth{\@chapapp\ \thechapter}{\@chapapp\ \thechapter}}
+\renewcommand{\sectionmark}[1]{}
+\makeatother
+\graphicspath{{../india/figures/}{figures/}}
+
+% ---------------------------------------------------------------- colours
+\definecolor{sandrablue}{RGB}{0,101,189}
+\definecolor{sandraorange}{RGB}{227,114,34}
+\definecolor{sandragreen}{RGB}{56,142,60}
+\definecolor{sandrared}{RGB}{198,40,40}
+\definecolor{sandragray}{RGB}{110,110,110}
+\definecolor{boxbg}{RGB}{243,247,252}
+\definecolor{bugbg}{RGB}{253,244,240}
+\definecolor{newbg}{RGB}{240,248,240}
+
+% ---------------------------------------------------------------- macros
+\usepackage{url}
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\def\UrlBreaks{\do\_\do\/\do\.\do\-\do\,\do\|\do\&\do\(\do\)}
+\def\UrlBigBreaks{\do\:}
+\newcommand{\ccode}[1]{\texttt{\detokenize{#1}}}% for captions and titles (moving arguments)
+\newcommand{\RG}[1]{R\textsubscript{G#1}}
+\newcommand{\RIN}[1]{R\textsubscript{IN#1}}
+\newcommand{\flag}[1]{\textsf{\detokenize{#1}}}
+\newcommand{\phase}[1]{Phase~#1}
+\newcommand{\SafeK}[1]{Safe@#1}
+
+\newtcolorbox{keyidea}[1][]{colback=boxbg,colframe=sandrablue,fonttitle=\bfseries,title={#1},breakable}
+\newtcolorbox{bugbox}[1]{colback=bugbg,colframe=sandraorange,fonttitle=\bfseries,title={Bug: #1},breakable}
+\newtcolorbox{forkbox}[1][]{colback=newbg,colframe=sandragreen,fonttitle=\bfseries,title={#1},breakable}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  rulecolor=\color{sandragray},
+  backgroundcolor=\color{boxbg},
+  showstringspaces=false,
+  upquote=true,
+}
+
+\tikzset{
+  block/.style={rectangle,rounded corners=3pt,draw=sandrablue,thick,fill=boxbg,align=center,minimum height=1cm,inner sep=5pt,font=\small},
+  newblock/.style={block,draw=sandragreen,fill=newbg},
+  extblock/.style={block,draw=sandragray,fill=white,dashed},
+  decision/.style={diamond,aspect=2.2,draw=sandrablue,thick,fill=boxbg,align=center,font=\small,inner sep=1pt},
+  arr/.style={-{Stealth[length=2.5mm]},thick},
+  note/.style={font=\footnotesize\itshape,text=sandragray,align=left},
+}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+
+\title{\Huge\bfseries SanDRA for Lane-less Indian Mixed Traffic\\[0.6em]
+\Large Safe LLM-based decision making with reachability analysis,\\ extended from lane-based German highways to lane-less Indian roads\\[1.2em]
+\large The complete project manual: background, design, every phase,\\ every bug, results, setup and future work}
+\author{neel685\\[0.3em]\normalsize Fork \texttt{neel685/SanDRA}, branch \texttt{feature/laneless-india}}
+\date{December 2026 \\[0.3em] \normalsize state of tag \texttt{phase-7-eval} (commit \texttt{c29314f}) and the documentation commit after it}
+
+\begin{document}
+\frontmatter
+\maketitle
+\tableofcontents
+
+\mainmatter
+\input{chapters/01_reading_guide}
+\input{chapters/02_introduction}
+\input{chapters/03_background}
+\input{chapters/04_original_sandra}
+\input{chapters/05_extension_design}
+\input{chapters/06_process}
+\input{chapters/07_phase0}
+\input{chapters/08_phase1}
+\input{chapters/09_phase2}
+\input{chapters/10_phase3}
+\input{chapters/11_phase4}
+\input{chapters/12_phase5}
+\input{chapters/13_corrections_phase6}
+\input{chapters/14_phase7}
+\input{chapters/15_bugs}
+\input{chapters/16_setup}
+\input{chapters/17_code_reference}
+\input{chapters/18_status_future}
+
+\appendix
+\input{chapters/a_commits}
+
+\end{document}

@@ -198,3 +198,13 @@ data/calibration/*
 
 # local poetry settings
 poetry.toml
+
+# LaTeX build files of the manual (the PDF itself is committed)
+docs/manual/*.aux
+docs/manual/*.log
+docs/manual/*.out
+docs/manual/*.toc
+docs/manual/*.fls
+docs/manual/*.fdb_latexmk
+docs/manual/*.synctex.gz
+docs/manual/chapters/*.aux

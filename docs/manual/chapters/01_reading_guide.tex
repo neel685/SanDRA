@@ -1,0 +1,157 @@
+\chapter{How to read this manual}
+\label{ch:reading}
+
+This manual explains a complete research project from scratch. It assumes you
+know some programming and basic mathematics, but nothing about automated
+driving, the SanDRA paper, CommonRoad or Indian traffic data. After reading it
+you should be able to say what SanDRA is, why it does not work on Indian roads
+as it is, what was changed and why, what every experiment measured, which bugs
+were found on the way and how they were fixed, how to set the project up on
+your own machine, and what is still left to do.
+
+\section{Structure}
+
+\begin{description}[leftmargin=2.2cm,style=nextline]
+  \item[Ch.~\ref{ch:intro}] The problem in plain words and what the project contributes.
+  \item[Ch.~\ref{ch:background}] Background: automated driving decisions, CommonRoad, LLMs,
+        temporal logic (LTLf), reachability analysis, set-based prediction, and the tools.
+  \item[Ch.~\ref{ch:sandra}] The original SanDRA: architecture, one decision step in detail,
+        its actions, formulas, rules and its published results.
+  \item[Ch.~\ref{ch:design}] Why SanDRA breaks on lane-less roads and the design of the
+        extension (contributions C1--C6, all configuration flags, the extended architecture).
+  \item[Ch.~\ref{ch:process}] How the work was organised: fork, phases, rules for commits and
+        experiments, documents.
+  \item[Ch.~\ref{ch:phase0}--\ref{ch:phase7}] One chapter per phase (0 to 7): goal, what was
+        built, how, the problems met, the numbers obtained and what they mean.
+  \item[Ch.~\ref{ch:bugs}] A catalogue of every bug and pitfall, with symptom, cause and fix.
+  \item[Ch.~\ref{ch:setup}] Local setup from a fresh machine, and how to reproduce every phase.
+  \item[Ch.~\ref{ch:code}] Code reference: modules, configuration flags, tools, tests.
+  \item[Ch.~\ref{ch:future}] Status, open items, and what full coverage of the original plan would need.
+  \item[App.~\ref{app:commits}] The commit history, phase by phase.
+\end{description}
+
+If you only want to \emph{run} the code, read Chapter~\ref{ch:setup}. If you
+want to \emph{understand} it, read Chapters~\ref{ch:intro}--\ref{ch:design} first.
+
+\section{Conventions}
+
+\begin{itemize}
+  \item \code{monospace} is code: file names, functions, classes, command lines.
+  \item \flag{sans-serif} is a configuration flag of \code{SanDRAConfiguration}
+        (file \code{sandra/config.py}).
+  \item Boxes:
+  \begin{keyidea}[Key idea]A central concept you need for the rest of the text.\end{keyidea}
+  \begin{bugbox}{short name}A bug or pitfall that was found, with its cause and fix.\end{bugbox}
+  \begin{forkbox}[New in the fork]Something this project added to SanDRA.\end{forkbox}
+  \item Percentages with brackets, e.g.\ 96.0~[93,~98], are estimates with a 95\,\% Wilson
+        confidence interval (Section~\ref{sec:stats}).
+  \item ``pp'' means percentage points (from 30\,\% to 20\,\% is $-10$\,pp).
+  \item Times of day in the logs are Indian Standard Time.
+\end{itemize}
+
+\section{Codename glossary}
+\label{sec:glossary}
+
+The project uses many short codenames. Each is explained again where it first
+matters; this table is the place to look one up.
+
+\subsection*{Project structure}
+\begin{longtable}{>{\bfseries}p{2.6cm}p{12cm}}
+\toprule
+Codename & Meaning \\ \midrule \endhead
+SanDRA & \emph{Safe LLM-based Decision making for Automated vehicles using Reachability Analysis}. The
+  method and code of Lin, Illing and Althoff (TUM), IEEE T-ITS 2026, arXiv 2510.06717. ``Original
+  SanDRA'' means their code as forked. \\
+Fork & The project's copy of SanDRA on GitHub, \code{neel685/SanDRA}, branch \code{feature/laneless-india}. \\
+Phase 0--7 & The eight work packages of the project, done in order (Chapter~\ref{ch:process}):
+  0 baseline reproduction, 1 data converter, 2 calibration and coverage, 3 per-type set-based prediction,
+  4 strip actions, 5 Indian rules and priorities, 6 describer and labeler, 7 evaluation. Each ends with an
+  annotated git tag \code{phase-N-...}. \\
+C1--C6 & The six \emph{contributions} of the extension (Chapter~\ref{ch:design}): C1 strips instead of lanes,
+  C2 per-vehicle-type calibrated set-based prediction, C3 Indian traffic rules in temporal logic,
+  C4 priority-ordered rule relaxation, C5 strip/type-aware scene description and labels,
+  C6 lane-less CommonRoad scenarios from drone data plus the converter. \\
+RQ1--RQ6 & Research questions of the plan, one per contribution group: RQ1 does original SanDRA work on
+  lane-less data (baseline E0); RQ3 effect of the strip width (E6); RQ4 effect of per-type prediction (E3);
+  RQ5 effect of rule priority (E5); RQ6 effect of the LLM input (describer, fine-tuning; E7). \\
+H1--H5 & The five hypotheses tested in Phase~7 (Section~\ref{sec:hypotheses}). \\
+Level 1/2/3 & Test levels: Level 1 = open loop (one decision on a recorded scene); Level 2 = non-reactive
+  closed loop (the ego vehicle drives, the others replay their recordings); Level 3 = reactive closed loop
+  (others react; not done). \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Experiments and settings}
+\begin{longtable}{>{\bfseries}p{2.6cm}p{12cm}}
+\toprule
+Codename & Meaning \\ \midrule \endhead
+E0 & Original SanDRA as the baseline: lane map, lane actions, original prediction and rules. \\
+E1 & Strip map and strip actions, most-likely prediction, no rules: the effect of strips alone. \\
+E2 & Strips with the \emph{unmodified} (default) set-based prediction. Measured without LLM in Phases 1--3. \\
+E3 & Strips with the per-type calibrated set-based prediction (C2), no rules. \\
+E4 & E3 plus the five Indian rules, all strictly enforced. \\
+E5 & E4 with rule priority relaxation (C4): rules may be dropped, lowest priority first. \\
+E6 & E5 with different strip widths (0.7 / 1.0 / 1.5\,m). Measured without LLM in Phase~4. \\
+E7 & E5 with different LLM inputs (lane vs strip describer; base vs fine-tuned model). Partly done. \\
+B1 & Baseline 1, ``DiLu-style'': the LLM's first choice executed \emph{without} verification. \\
+B2 & Baseline 2: a \emph{random} ranking of available actions, then verified like E5. Tests whether the LLM adds value. \\
+S1, S2, S3 & Traffic settings, the Indian analogue of the paper's three highway settings. S1: DEL4/DEL5,
+  10.5\,m road, freer flow. S2: DEL2/NDA1/NDA2, 14\,m road, medium. S3: DEL3, 14\,m road, congested.\\
+DEL2--DEL5, NDA1, NDA2 & The six recording sites of the IIT Delhi drone dataset (four in Delhi, two in Noida). \\
+Setting 1 & In Phase~0: the paper's highway-env setting with 4 lanes and vehicle density 2.0. \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Rules, predictions and metrics}
+\begin{longtable}{>{\bfseries}p{2.6cm}p{12cm}}
+\toprule
+Codename & Meaning \\ \midrule \endhead
+\RG{1}--\RG{3} & The original German interstate rules: \RG{1} safe distance to the vehicle ahead,
+  \RG{2} no unnecessary braking, \RG{3} speed limit. \\
+\RIN{1}--\RIN{5} & The Indian rules of the fork: \RIN{1} safe distance to the leader, \RIN{2} lateral
+  clearance, \RIN{3} speed limit, \RIN{4} overtake on the right, \RIN{5} keep left unless overtaking. \\
+Safety / convenience & Priority classes of the Indian rules. Safety: \RIN{1}--\RIN{3}. Convenience:
+  \RIN{4}, \RIN{5}. Convenience rules are dropped first. \\
+Most-likely prediction & Each other vehicle follows one predicted trajectory (constant velocity in
+  original SanDRA; the recorded future in open-loop tests). \\
+Set-based prediction & Each other vehicle gets the set of all places it could physically be (SPOT). \\
+SPOT, sonia & \emph{Set-based Prediction Of Traffic participants}, a C++ tool from TUM; ``spot-sonia'' is the branch SanDRA uses. \\
+M1, M2, M3 & The three occupancy models inside SPOT: M1 acceleration-based, M2 lane-following/speed
+  limits, M3 ``others keep a safe distance to the ego vehicle''. \\
+Per-type SPOT & SPOT with limits per vehicle class calibrated on the data (C2, flag \flag{spot_per_type}). \\
+Phantom & An invisible worst-case vehicle placed where real vehicles could appear unseen (entry zones). \\
+Ghost & A copy of a rule target with constant velocity, used inside rule formulas under set-based prediction. \\
+Strip & A narrow (1\,m) longitudinal slice of the road, modelled as a CommonRoad lanelet (C1). \\
+p95 / p99 / p99.5 & 95th / 99th / 99.5th percentile of a measured quantity. \\
+\SafeK{k} & Share of scenarios where at least one of the LLM's top-$k$ actions is verified safe. \\
+Safe@3+FS & \SafeK{3} counting the fail-safe action too. \\
+Top-1 / Top-3, Match@k & Share of scenarios where the human's recorded action (the label) is among the LLM's top-1 / top-3. \\
+Fail-safe & What SanDRA executes when no ranked action verifies: decelerate and keep the lane (or strips). \\
+Fail-safe rate & Share of decision steps on which the fail-safe was executed. \\
+Success & A closed-loop run that completes all steps without an at-fault collision. \\
+Not frozen & At least one action pair verifies safe in a scenario (a ``frozen'' vehicle has none). \\
+Coverage & Share of real future footprints that lie inside the predicted occupancy. \\
+Rear hit & In closed loop, a recorded (non-reacting) vehicle driving into the ego vehicle from behind. \\
+At fault & A collision with a road user ahead or beside the ego vehicle. \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Software and data}
+\begin{longtable}{>{\bfseries}p{2.6cm}p{12cm}}
+\toprule
+Name & Meaning \\ \midrule \endhead
+CommonRoad & A benchmark framework for motion planning (TUM): scenario XML format, road networks, tools. \\
+Lanelet & The basic road element of CommonRoad: a lane segment with a left and a right boundary. \\
+reach-semantic & \code{commonroad-reach-semantic}, branch \code{feature/sandra}: reachability analysis with
+  temporal-logic specifications; SanDRA's verifier. \\
+crmonitor & CommonRoad's rule monitor (package \code{commonroad-stl-monitor}), robustness of traffic rules on trajectories. \\
+highway-env & A Python driving simulator (gymnasium); the paper's closed-loop test bed. \\
+DiLu & An LLM driving agent (ICLR 2024) the paper compares with; B1 imitates it. \\
+MONA, highD & Drone datasets of German traffic used by the paper for open-loop tests and fine-tuning. \\
+IIT Delhi UAV dataset & The drone recordings of Indian mixed traffic this project uses (Zenodo 10.5281/zenodo.17745347). \\
+Ollama, qwen3:8b & Local LLM server and the 8-billion-parameter model used for every result here. \\
+M2W, M3W, LCV, HCV & Dataset classes: motorised two-wheeler, motorised three-wheeler (auto-rickshaw),
+  light commercial vehicle, heavy commercial vehicle. \\
+CLCS & Curvilinear coordinate system: position along a reference path ($s$) and across it ($d$). \\
+\bottomrule
+\end{longtable}

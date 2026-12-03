@@ -1,0 +1,71 @@
+\chapter{Catalogue of bugs and pitfalls}
+\label{ch:bugs}
+
+Every problem met during the project, in order. ``Where'' says whether the fix is
+in the fork's code (with commit when it was a separate commit), in a tool, in the
+environment, or only documented (upstream behaviour left unchanged). Each one is
+described in more detail in the chapter of its phase.
+
+\begin{small}
+\begin{longtable}{p{0.5cm}p{0.6cm}p{3.6cm}p{4.4cm}p{4.4cm}}
+\toprule
+\# & Ph. & Symptom & Cause & Fix / where \\ \midrule \endhead
+\bottomrule \endfoot
+1 & 0 & reach-semantic path of another machine & hard-coded in \code{config.py} & env variable \code{COMMONROAD_REACH_SEMANTIC_ROOT} (\code{8ea1d9d}) \\
+2 & 0 & dependency resolution fails & upstream \code{poetry.lock} stale; prediction 0.1.2 vs drivability checker & pinned pip install; \code{requirements/lock.txt} \\
+3 & 0 & reach build: CMake policy errors & pip's CMake 4 vs bundled CMake files & \code{CMAKE_POLICY_VERSION_MINIMUM=3.5} (setup script) \\
+4 & 0 & reach build: \code{cc1plus} killed & out of memory with 20 jobs & 4 jobs (setup script) \\
+5 & 0 & one decision takes 135\,s & Qwen3 reasoning & \flag{ollama_think} = False (\code{cd9a6ee}) \\
+6 & 0 & LLM calls time out & 30\,s hard-coded; cold load 20\,s & \flag{llm_timeout} = 90\,s (\code{cd9a6ee}) \\
+7 & 0 & Modelfile template breaks JSON output & stripping think tags breaks the grammar & dropped; flag \#5 instead \\
+8 & 0 & tests open windows and block & \code{matplotlib.use("TkAgg")} in a test & \code{MPLBACKEND=Agg}; one file per process \\
+9 & 0 & 6 test failures & upstream API changes & documented; unchanged \\
+10 & 0 & batch killed by \code{BadRROutput} & pygame on the WSLg display & \code{SDL_VIDEODRIVER=dummy} \\
+11 & 0 & crash unnoticed for 10\,h & \code{pgrep -f} matched the waiter itself & wait on PIDs \\
+12 & 0 & seeds clash in parallel & each run rewrites one scenario file & disjoint seed sets per worker \\
+13 & 0 & crmonitor rejects vehicle 24 & trajectory gap (leaves and re-enters view) & split into pieces (\code{e4ba7bf}) \\
+14 & 0 & \code{RuleEvaluator} missing & removed from crmonitor & \code{tools/analyze_highenv.py} with \code{OfflineRuleEvaluator} \\
+15 & 0 & crmonitor conflicts with the lock & needs drivability checker $\ge$\,2025.1 & separate folder via \code{PYTHONPATH} \\
+16 & 0 & retries never end & \code{retries} never decremented (upstream) & documented \\
+17 & 1 & wrong frame rate, classes, sizes & data differs from the plan & converter handles 10\,Hz, 8 classes, 2 CSV layouts \\
+18 & 1 & invalid scenario IDs & \code{IND_<site>-<seq>} not a benchmark ID & MONA-style names, \code{T-} from 1 \\
+19 & 1 & verifier build 63\,s & vertex every 2\,m; string comparisons & vertex every 10\,m \\
+20 & 1 & no reachable set at the edge & ego inflated by inscribed circle & 0.1\,m edge margin \\
+21 & 1 & SPOT predicts nothing on later calls & prediction written into the scenario (upstream) & documented; predict once (Phase 3) \\
+22 & 1 & late vehicles keep recorded future & SPOT predicts only $t=0$ vehicles & phantoms in entry zones (Phase 3) \\
+23 & 2 & misses near track ends & tracker box cut at image edge & trim 0.7\,s (\code{8f16e5d}) \\
+24 & 2 & misses at road ends & SPOT clips to lanelets & coverage on the on-map part only \\
+25 & 2 & rejected SPOT updates silent & only a warning & \code{fail_on_rejected_update} \\
+26 & 2 & autos too narrow, buses too wide & class-default CSV boxes & real footprints (\code{4360c07}) \\
+27 & 2 & coverage misses with cut-ins & SPOT's M3 assumption & M3 off (\flag{spot_safe_distance} = False) \\
+28 & 4 & 3/60 scenarios frozen under most-likely & 5\,cm region shrink leaves holes between strips & no shrink on strips (\code{863f914}) \\
+29 & 4 & enum actions become aliases & equal template strings & distinct templates (test) \\
+30 & 5 & leader 4\,m ahead not ``behind'' & C++ predicates in a frame shifted by 15\,m & Python predicates \code{Ind*_V} \\
+31 & 5 & safe gap of 250\,m & C++ SafeDistance uses action's \code{a_lon_min} & explicit braking in \code{IndSafeDistance_V}; \RG{1} likely affected (upstream) \\
+32 & 5 & process aborts & C++ backend terminates on empty velocity range & \RIN{3} feasibility checked first \\
+33 & 5 & safe gap 0 & leader braking at calibrated p99 & leader brakes at least as hard as the ego \\
+34 & 5 & \RIN{5} kept while straddling & ``touches'' semantics & forbid strips right of the portion \\
+35 & 5 & \code{Buffering polygon failed} & 1\,$\mu$m slivers from follower clipping & 1\,mm opening; child processes (\code{5a8f1d8}) \\
+36 & 5 & 15\,\% of scenarios frozen by \RIN{3} & ego above limit at $t=0$ & deceleration variant (\code{6bb5e1a}) \\
+37 & 6 & shifts hold without moving & \code{InLanelet} = touches & strip containment (\code{ca6bfbe}); Phases 4/5 re-run \\
+38 & 6 & re-runs take hours & sequential scenarios & split by sites, \code{--from-csv} merge \\
+39 & 6 & waiting shell killed & \code{pkill -f} matched it & kill by PID \\
+40 & 6 & describer lists absent vehicles, TTC inf & base class assumes MONA layout; lane TTC & strip describer: present users, road TTC \\
+41 & 6 & run ends on strip action & \code{LateralAction(value)} & decider parses strip actions (\code{5772a8b}) \\
+42 & 6 & labels distort states & original labeler writes accelerations & strip labeler does not \\
+43 & 7 & error on motorcycles (E0) & original describer & \code{LaneDescriber} (\code{c457058}) \\
+44 & 7 & planner finds nothing under SPOT & planner's own collision check & plan on a road-user-free copy \\
+45 & 7 & pickling error & planner multiprocessing & \code{multiproc = False} \\
+46 & 7 & IndexError & standstill look-ahead 10 > $h$ & capped at $h$ \\
+47 & 7 & distance decreases & rear-axle states & shifted to the centre \\
+48 & 7 & emergency stop off the road & braking along heading & brake along the road (\code{8365cf2}) \\
+49 & 7 & every run ends at a rear hit & non-reacting followers & at-fault convention \\
+50 & 7 & E0 100\,\% fail-safe & \RG{1} hard-codes phantom 85748 & E0 without rules in reach (\code{fce171d}) \\
+51 & 7 & CSV columns shifted & appending frames without header & JSON lines (\code{8f3b0bc}) \\
+52 & 7 & ``polygon requires at least 3 vertices'' & empty set for DECELERATE near standstill & correct; documented \\
+53 & 7 & 2 E3 runs abort at step 21 & C++ buffering failure on a SPOT polygon & reported as aborted \\
+54 & 7 & memory pressure & Ollama 8.4\,GB + run processes & at most 4--5 processes \\
+55 & 7 & pytest hangs at $\sim$80\,\% & unknown, only in one process & \code{scripts/run_tests.sh} \\
+56 & 7 & draft claimed STOP never verifies & wrong reading of logs (84 STOP steps verified) & corrected before publishing \\
+\end{longtable}
+\end{small}

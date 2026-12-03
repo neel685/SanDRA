@@ -1,0 +1,117 @@
+\chapter{Phase 3: per-type set-based prediction in the verifier (C2, part 2)}
+\label{ch:phase3}
+
+\textbf{Goal.} Use the calibrated, per-class SPOT prediction inside SanDRA's
+verifier, and measure how much it reduces freezing compared with original
+SanDRA's prediction.
+
+\section{Implementation}
+
+\begin{forkbox}[Per-type SPOT, flag \flag{spot_per_type} (with \flag{use_sonia})]
+\begin{itemize}
+  \item \textbf{Hook}: one branch at the top of the original \code{verify_sonia}; the new code is
+        \code{verify_sonia_per_type} / \code{_predict_per_type} in \code{reach.py} and
+        \code{sandra/india/set_based.py}, \code{sandra/india/spot_limits.py}.
+  \item \textbf{Limits per class} from \code{limits.json}; autos via the scenario's side table
+        (\code{.meta.json}); lane changes allowed; M3 off.
+  \item \textbf{Prediction once per verifier.} The occupancy does not depend on the action, and the
+        original's repeated calls found nothing left to predict anyway (Phase~1).
+  \item \textbf{Relevance filter.} Only obstacles whose bounded reachable disc can meet the ego
+        vehicle's are predicted by SPOT; reach radius
+        $r = \min(v T + \tfrac12 a T^2,\ \max(v, v_{\max}) T)$ plus half diagonals and 1\,m margin.
+        Filtered obstacles keep their recorded trajectory.
+  \item \textbf{Entry-zone phantoms} for vehicles not yet visible (next section).
+\end{itemize}
+\end{forkbox}
+
+\section{Vehicles that appear later: phantoms}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.9cm,y=0.6cm]
+  \fill[gray!8] (0,0) rectangle (15,6);
+  \draw[very thick] (0,0)--(15,0); \draw[very thick] (0,6)--(15,6);
+  \fill[sandrared!15] (0,0) rectangle (2.5,6);
+  \draw[sandrared,thick,dashed] (0,0) rectangle (2.5,6);
+  \node[font=\scriptsize,sandrared,align=center] at (1.25,3) {entry\\zone\\15\,m};
+  \foreach \y in {0.5,2.0,3.5,5.0} \filldraw[fill=sandrared!50,draw=sandrared] (0.4,\y) rectangle (1.6,\y+0.6);
+  \node[font=\tiny,sandrared] at (1.25,-0.4) {phantoms, speed $\in[0,v_{\max}]$};
+  \filldraw[fill=sandrablue!70] (4,2.2) rectangle (6,3.6); \node[white,font=\scriptsize] at (5,2.9) {ego};
+  \draw[sandrablue,thick,dashed] (2.6,1.2) rectangle (12,4.8);
+  \node[font=\scriptsize,sandrablue] at (9.5,5.2) {reach disc of the ego over the horizon};
+  \filldraw[fill=sandraorange!60] (8,0.6) rectangle (9.6,1.6);
+  \filldraw[fill=gray!40] (13.2,4) rectangle (14.6,5.2);
+  \node[font=\tiny,align=center] at (13.9,3.4) {filtered:\\cannot reach ego};
+  \draw[arr] (0.2,-1.1)--(2.5,-1.1); \node[font=\scriptsize,right] at (2.6,-1.1) {travel};
+\end{tikzpicture}
+\caption{The tracker starts late and 0.7\,s are trimmed, so the first 15\,m of the road are
+unobserved. One phantom per entry lanelet covers that zone. Obstacles that cannot reach the ego
+vehicle within the horizon are not given to SPOT.}
+\end{figure}
+
+SPOT predicts only vehicles present at $t = 0$. Where do the others appear?
+Sampling every 150\,s showed 72--100\,\% of late vehicles first seen within 15\,m of
+the road start (NDA1 lowest, because of its ramp). So the first
+\flag{spot_entry_zone}~=~15\,m of every entry lanelet count as unobserved; one
+phantom per lanelet covers it with a rectangular uncertain position, speed in
+$[0, 16.4]$\,m/s and the most permissive calibrated limits ($a_{\max}$ 5.6). The
+zone ends 0.5\,m behind the ego vehicle, which is observed. Late vehicles first
+seen inside a zone are replaced by the phantoms; those first seen elsewhere keep
+their recorded trajectory. SPOT reads an uncertain initial state as a
+rectangle/circle position and an interval velocity; in the reachability scenario
+phantoms get a point speed of $v_{\max}/2$ and the SPOT occupancy.
+
+\textbf{Known limitation}: SPOT has no separate lateral-acceleration limit; $a_{\max}$
+bounds the total acceleration, so the lateral spread grows with the longitudinal limit.
+SPOT's C++ was not modified.
+
+\section{Results}
+
+\code{tools/setbased_eval.py}: 60 held-out scenarios (10 per site), all 9 lane-action
+pairs of original SanDRA verified with set-based prediction, $h = 8$; ``not frozen'' =
+at least one safe pair. (Strip-map rows corrected after the Phase~4 hole fix.)
+
+\begin{center}\small
+\begin{tabular}{llrrrrr}
+\toprule
+Map & SPOT setting & Not frozen & Safe pairs & Predicted / filtered & Build & Per pair \\ \midrule
+lanes (E0) & original SanDRA & 80.0\,\% & 3.8 & all / 0 & 0.9\,s & 0.03\,s \\
+strips & original SanDRA & 43.3\,\% & 2.9 & all / 0 & 3.2\,s & 0.04\,s \\
+strips & per-type (strict) & 66.7\,\% & 4.5 & 17.8 / 10.1 & 3.2\,s & 0.05\,s \\
+lanes & per-type (strict) & 70.0\,\% & 4.2 & 11.7 / 7.6 & 0.8\,s & 0.02\,s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Ablation (strip map / lane map, not frozen; measured before the Phase~4 hole fix, so its strip
+column can be a few points low; the default row became 66.7\,\% after the fix):
+
+\begin{center}\small
+\begin{tabular}{llrrr}
+\toprule
+M3 & Phantoms & Strips & Lanes & Coverage (Phase 2) \\ \midrule
+off & yes (default) & 63.3\,\% & 70.0\,\% & 99.7\,\% + phantoms \\
+on & yes & 65.0\,\% & -- & \\
+off & no & 73.3\,\% & -- & 99.7\,\% \\
+on & no & 75.0\,\% & 98.3\,\% & 97.3\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Per-type SPOT reduces freezing on strips} (43\,\% $\to$ about 65\,\% not frozen) with
+        50\,\% more safe pairs at equal runtime; the filter passes about 18 of 28 obstacles to SPOT.
+  \item \textbf{The strip map is still more often frozen than the lane map}: with lane actions
+        ``follow lane'' on strips means staying in one 1\,m strip. Phase~4 addresses this.
+  \item \textbf{Soundness costs liveness.} Dropping M3 and phantoms gives 75\,\% / 98\,\%, but then
+        2.7\,\% of footprint steps are outside the prediction or rely on future knowledge.
+  \item \textbf{Vehicles closing from behind} freeze many scenarios: without M3 a faster vehicle
+        behind in a neighbouring strip can reach the ego vehicle whatever it does (example
+        \code{IND_DEL2-1_13175_T-27008}: only ``accelerate'' is safe). Whether the ego should be
+        responsible for them was raised as a rule question (decided in Phase~4 review: the
+        follower is responsible, implemented in Phase~5).
+  \item Dense DEL2 stays mostly frozen (30\,\% not frozen).
+\end{itemize}
+
+Tests: \code{test/india/test_set_based.py} (limits, relevance filter, entry zones and
+phantoms, classes, integration, smaller area than the default).

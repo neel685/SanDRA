@@ -1,0 +1,259 @@
+\chapter{Background}
+\label{ch:background}
+
+This chapter introduces every concept the rest of the manual builds on. Readers
+who know automated driving and formal methods can skim it.
+
+\section{Decision making in automated driving}
+
+Automated driving software is usually layered:
+
+\begin{enumerate}
+  \item \textbf{Perception} turns sensor data into a list of road users with
+        positions, velocities and sizes, and a map of the road.
+  \item \textbf{Prediction} estimates what the other road users will do next.
+  \item \textbf{Decision making} (tactical planning) picks a manoeuvre:
+        accelerate, keep speed, brake, change lane, stop.
+  \item \textbf{Motion planning} computes a concrete trajectory (positions over
+        time) that carries out the manoeuvre.
+  \item \textbf{Control} makes the vehicle follow the trajectory.
+\end{enumerate}
+
+SanDRA is a \emph{decision-making} method. It takes perception as given (in
+simulation and recorded data, positions are known exactly), uses a prediction,
+and hands the chosen manoeuvre to a motion planner. The vehicle being
+controlled is called the \textbf{ego vehicle}; all others are \textbf{obstacles}
+or \textbf{road users}.
+
+\section{CommonRoad}
+\label{sec:commonroad}
+
+CommonRoad (TUM) is a benchmark suite for motion planning. Its central object
+is a \textbf{scenario}, stored as XML, with:
+
+\begin{itemize}
+  \item a \textbf{lanelet network}: the road, made of \emph{lanelets}. A lanelet
+        is a lane segment given by a left and a right boundary polyline. Lanelets
+        know their predecessors and successors (longitudinal connection) and their
+        left and right neighbours (adjacency), and in which direction they run.
+  \item \textbf{obstacles}: static or dynamic. A dynamic obstacle has a type
+        (car, truck, bus, motorcycle, bicycle, pedestrian, \dots), a shape
+        (usually a rectangle of length and width), an initial state and a
+        prediction (either a trajectory, i.e.\ a state per time step, or a set
+        of occupied regions per time step).
+  \item a time step size $\Delta t$ (e.g.\ 0.2\,s); time is counted in steps.
+  \item a \textbf{planning problem}: the ego vehicle's initial state (position,
+        velocity, orientation, acceleration) and a goal region.
+\end{itemize}
+
+Scenario names follow a benchmark ID pattern such as
+\code{DEU_Goeppingen-37_1_T-4}: country, map name and number, configuration
+id, and \code{T-<n>} for the time the scenario starts. The project uses many
+CommonRoad packages:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Package & Role here \\ \midrule
+\code{commonroad-io} & reading and writing scenarios \\
+\code{commonroad-drivability-checker} & collision checking, road boundaries, the curvilinear frame \\
+\code{commonroad-route-planner} & routes through the lanelet network \\
+\code{commonroad-reach}, \code{commonroad-reach-semantic} & reachability analysis; the semantic variant checks temporal-logic specifications (SanDRA's verifier) \\
+\code{commonroad-reactive-planner} & sampling-based motion planner (closed loop) \\
+\code{commonroad-crime} & criticality measures such as time-to-collision (describer) \\
+\code{commonroad-spot} (spot-sonia) & set-based prediction \\
+\code{commonroad-stl-monitor} (crmonitor) & traffic-rule robustness on trajectories \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{The curvilinear coordinate system}
+Along a road it is convenient to describe positions by $(s, d)$: $s$ is the
+distance along a reference path (for example the centre of a lane) and $d$ the
+signed lateral offset from it. This is the \emph{curvilinear coordinate system}
+(CLCS). ``Ahead'', ``behind'', ``left of'' and ``right of'' are then simple
+comparisons of $s$ and $d$. Reachability analysis computes in this frame.
+
+\section{Large language models and structured output}
+
+An LLM maps a text prompt to a text answer. Two kinds of prompt are used: a
+\emph{system prompt} (the role and the rules of the task) and a \emph{user
+prompt} (the current scene). With \emph{structured output} the answer is forced
+to follow a JSON schema; SanDRA's schema asks for a chain of thought and then
+the best, second-best and third-best combination of a longitudinal and a
+lateral action. SanDRA can call OpenAI models (GPT-4o) or local models through
+\textbf{Ollama}, a local LLM server. This project used \textbf{qwen3:8b}
+(8 billion parameters, 4-bit quantised) on a laptop GPU.
+
+Qwen3 by default ``thinks'' (writes a long hidden reasoning) before answering;
+this made one decision take over two minutes, so reasoning was switched off
+(\flag{ollama_think}~=~False, Section~\ref{sec:p0llm}). LLM outputs vary between
+calls at non-zero temperature, which matters for the evaluation.
+
+\section{Linear temporal logic on finite traces (LTLf)}
+\label{sec:ltlf}
+
+Temporal logic states properties of sequences of states. SanDRA uses LTL over
+finite traces (LTLf), since a decision covers a finite horizon of $h$ steps.
+Atomic propositions are facts about one state, e.g.\
+\code{InLanelet_12} (``the ego vehicle is in lanelet 12'') or \code{a > 0.2}.
+Formulas combine them with Boolean operators ($\lnot$ written \code{!}, $\land$
+\code{\&}, $\lor$ \code{|}) and temporal operators:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Operator & Written & Meaning on a trace $s_0, s_1, \dots, s_h$ \\ \midrule
+Globally & \code{G p} & $p$ holds in every state \\
+Finally  & \code{F p} & $p$ holds in some state \\
+Finally globally & \code{FG p} & from some state on, $p$ holds until the end \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+On a finite trace, \code{FG p} is equivalent to ``$p$ holds in the last
+state''; this fact is used by the labeler (Phase~6). SanDRA expresses an
+action as a formula: ``follow the lane'' is \code{G (InCurrentLane)}, ``change
+left'' is \code{FG (InLeftAdjacentLane)} (eventually be in the left lane and stay
+there), ``accelerate'' is \code{G (a > 0.2)}.
+
+\section{Reachability analysis}
+\label{sec:reach}
+
+The \textbf{reachable set} of the ego vehicle is the set of all states it can
+reach within a time horizon, given its dynamics (speed and acceleration
+limits) and the road. If, in addition, every state that would collide with an
+obstacle's predicted occupancy is removed at each step, what remains is the set
+of states from which the vehicle can still drive collision-free. If this set
+becomes \emph{empty} at some step, no collision-free behaviour exists.
+
+\begin{keyidea}[Reachability as a safety check]
+An action is \textbf{safe} if the set of states that (a)~are reachable, (b)~are
+collision-free with respect to the prediction, and (c)~satisfy the action's
+formula (and the rule formulas) is non-empty over the whole horizon. Because
+the reachable set over-approximates every possible behaviour, an empty set
+proves that the specification cannot be met; a non-empty set means a
+compliant trajectory exists, and a motion planner can then search for it
+inside that set (the \emph{driving corridor}).
+\end{keyidea}
+
+\textbf{Semantic} reachability analysis (\code{commonroad-reach-semantic})
+splits the reachable set into \emph{reach nodes} according to which atomic
+propositions hold (for instance: in lanelet 12 or not; behind vehicle 7 or
+not), converts the LTLf formula into an automaton (using the Spot library),
+and explores the product of reach nodes and automaton states. The formula is
+satisfiable if an accepting path through this product exists over the
+horizon. In SanDRA the reachability analysis runs in the curvilinear frame of
+the ego vehicle's lane, with time step $\Delta t$ and horizon $h$ steps.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % road
+  \fill[gray!12] (0,0) rectangle (12,3);
+  \draw[thick] (0,0) -- (12,0); \draw[thick] (0,3) -- (12,3);
+  \draw[dashed,gray] (0,1.5) -- (12,1.5);
+  % ego
+  \filldraw[fill=sandrablue!70,draw=black] (0.5,0.35) rectangle (1.9,1.05);
+  \node[font=\scriptsize,white] at (1.2,0.7) {ego};
+  % reachable sets growing
+  \foreach \i/\x/\w in {1/3/0.9,2/5.2/1.5,3/7.6/2.1} {
+    \draw[sandrablue,thick,fill=sandrablue!15,opacity=0.8] (\x,0.7-\w/2) rectangle (\x+1.2+0.3*\i,0.7+\w/2);
+    \node[font=\scriptsize] at (\x+0.6+0.15*\i,0.7+\w/2+0.2) {$t_{\i}$};
+  }
+  % obstacle occupancy
+  \filldraw[fill=sandrared!25,draw=sandrared,thick] (10.1,1.65) rectangle (11.9,2.7);
+  \node[font=\scriptsize,sandrared,above] at (11,3.0) {obstacle occupancy at $t_3$};
+  \node[note] at (6,-0.9) {reachable set of the ego vehicle at $t_1,t_2,t_3$ (blue), minus the obstacle's predicted occupancy (red)};
+\end{tikzpicture}
+\caption{Reachable sets grow over time; states inside a predicted occupancy are removed.
+An action is verified if the part of the reachable set that satisfies its formula stays non-empty.}
+\end{figure}
+
+\section{Predicting other road users}
+\label{sec:prediction}
+
+The verifier is only as safe as its prediction. Two kinds are used.
+
+\paragraph{Most-likely prediction.} Every obstacle follows one trajectory. In
+original SanDRA this is a constant-velocity prediction along the lane
+(\code{ConstantVelocityCurvilinearPredictor}). In the open-loop evaluation on
+recorded data the \emph{recorded} future of every other road user is used, as
+in the paper's protocol. A most-likely prediction is optimistic: if a vehicle
+does something else, the guarantee is void.
+
+\paragraph{Set-based prediction (SPOT).} Every obstacle gets, per time step, a
+region that contains all positions it can reach under assumed physical limits
+(maximum speed $v_{\max}$, maximum acceleration $a_{\max}$, longitudinal
+limits, optionally ``stays in its lane''). SPOT (\emph{Set-based Prediction Of
+Traffic participants}) combines several \emph{occupancy models} and intersects
+them:
+
+\begin{description}[leftmargin=1cm]
+  \item[M1] acceleration-based: a circle (Kamm's circle) of all positions
+            reachable with $|a| \le a_{\max}$;
+  \item[M2] lane-following and speed-limit based: the vehicle stays on its
+            lanelets and below $v_{\max}$;
+  \item[M3] safe distance: other vehicles are assumed to keep a safe distance
+            to the ego vehicle, so occupancy in front of the ego vehicle in its
+            own lane is removed.
+\end{description}
+
+Set-based prediction is \emph{sound} as long as the real vehicles respect the
+assumed limits; this is what ``formally safe'' means here. The price is
+conservatism: large sets leave little room. In SanDRA it is selected with
+\flag{use_sonia}~=~True. Its horizon is shorter ($h = 8$ steps of 0.2\,s) than
+for most-likely prediction ($h = 15$).
+
+\section{Motion planning and collision checking}
+
+\code{commonroad-reactive-planner} samples many candidate trajectories (end
+states at different lateral offsets and speeds, connected by polynomials),
+discards infeasible and colliding ones, and returns the cheapest. In the
+closed loop of this project it plans inside the driving corridor of the
+verified action. \code{commonroad-drivability-checker} provides fast collision
+checks between shapes over time, used to detect collisions in simulation.
+
+\section{Traffic-rule robustness}
+
+A rule such as ``keep a safe distance'' can be checked on a trajectory not only
+as true/false but with a \emph{robustness} value: positive if satisfied (by how
+much), negative if violated (by how much). The paper uses crmonitor for this on
+the German rules; the fork implements its own monitor for the Indian rules
+(\code{sandra/india/monitor.py}).
+
+\section{Simulators and datasets}
+
+\begin{description}[leftmargin=1cm]
+  \item[highway-env] A gymnasium driving environment with straight multi-lane
+     highways and rule-based other vehicles. The paper's closed-loop tests run in
+     three settings (4, 5 and 6 lanes, different densities) with 10 random seeds,
+     30\,s episodes and decisions at 5\,Hz.
+  \item[MONA, highD] Drone recordings of German roads. The paper's open-loop test
+     uses 800 MONA scenarios: one decision per scenario, with the recorded future
+     of the others as prediction. highD was used to fine-tune models.
+  \item[IIT Delhi UAV dataset] Drone recordings of Indian mixed traffic at six
+     midblock road sections (DEL2--DEL5 in Delhi, NDA1--NDA2 in Noida), 160--195\,m
+     long, recorded at 10\,Hz, tracked with the Data-from-Sky software
+     (Chapter~\ref{ch:phase1}).
+\end{description}
+
+\section{Statistics used in the evaluation}
+\label{sec:stats}
+
+\paragraph{Wilson interval.} For a proportion $\hat p = k/n$ (e.g.\ 290 safe out
+of 300), the 95\,\% Wilson score interval is
+\[
+\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1+\frac{z^2}{n}},\quad z = 1.96 .
+\]
+It behaves well near 0 and 100\,\%, unlike the simple $\hat p \pm z\sqrt{\hat p(1-\hat p)/n}$.
+With 0 failures in $n$ runs, the upper bound is about $3.84/(n+3.84)$ (20\,\% for $n=15$).
+
+\paragraph{Paired Wilcoxon signed-rank test.} To compare two experiments run on
+the same ego vehicles (pairs), the per-pair differences are ranked by size and
+the test asks whether positive and negative differences are balanced. A
+$p$-value below 0.05 is called significant here. With 13--15 pairs only large,
+consistent effects reach significance.
+
+\paragraph{Mean $\pm$ std.} In the closed-loop tables, $\pm$ is the standard
+deviation over ego vehicles (one run each), not over repetitions.

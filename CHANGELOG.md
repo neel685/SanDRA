@@ -49,6 +49,11 @@ All notable changes to this fork are documented here. The format follows
   `requirements/crmonitor-optional.txt` for the Phase 0 rule monitor.
 - `docs/india/SETUP.md`: setup from a fresh machine, data placement,
   reproduction per phase, troubleshooting.
+- `docs/manual/`: LaTeX manual with PDF (76 pages): glossary of every
+  codename, background, original SanDRA, design, one chapter per phase,
+  catalogue of 56 bugs and pitfalls, setup, code reference, status and
+  future work; `make manual` rebuilds it.
+- README section for the fork with links, contributions and repository map.
 - RESULTS: the paper's DiLu row (cited, not re-run) in the Phase 0 table, and
   a note that S3 = DEL3 is the plan's choice, not the slowest site.
 - Git-ignore rules for datasets (`data/`), model weights and local settings;

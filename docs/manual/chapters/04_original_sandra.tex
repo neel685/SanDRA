@@ -1,0 +1,191 @@
+\chapter{The original SanDRA}
+\label{ch:sandra}
+
+This chapter describes SanDRA as published (Lin, Illing, Althoff: ``SanDRA:
+Safe Large-Language-Model-Based Decision Making for Automated Vehicles Using
+Reachability Analysis'', IEEE T-ITS 2026, arXiv 2510.06717) and as found in its
+code at the fork point (upstream \code{develop}, commit \code{bb704f4}).
+
+\section{Architecture}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.9cm]
+  \node[extblock] (scene) {Traffic scene\\\footnotesize CommonRoad scenario or\\\footnotesize highway-env state};
+  \node[block,right=of scene] (desc) {\textbf{Describer}\\\footnotesize scene $\to$ text prompt\\\footnotesize (+ rules, past actions)};
+  \node[block,right=of desc] (llm) {\textbf{LLM}\\\footnotesize ranked top-$k$\\\footnotesize (long., lat.) pairs};
+  \node[block,below=1.3cm of llm] (ltl) {\textbf{Action $\to$ LTLf}\\\footnotesize \code{ActionLTL}, lane clauses\\\footnotesize $\land$ rule formulas};
+  \node[block,left=of ltl] (reach) {\textbf{Reachability analysis}\\\footnotesize commonroad-reach-semantic\\\footnotesize + prediction};
+  \node[decision,left=of reach] (safe) {non-empty\\over horizon?};
+  \node[block,below=1.2cm of safe] (exec) {\textbf{Execute} first\\\footnotesize verified pair\\\footnotesize (motion planner)};
+  \node[block,below=1.2cm of reach,fill=bugbg,draw=sandraorange] (fs) {\textbf{Fail-safe}\\\footnotesize decelerate + follow lane};
+  \node[extblock,below=1.3cm of ltl] (pred) {Prediction\\\footnotesize most-likely (constant velocity)\\\footnotesize or set-based (SPOT)};
+  \draw[arr] (scene) -- (desc); \draw[arr] (desc) -- (llm); \draw[arr] (llm) -- (ltl);
+  \draw[arr] (ltl) -- (reach); \draw[arr] (pred) -- (reach); \draw[arr] (reach) -- (safe);
+  \draw[arr] (safe) -- node[left,font=\footnotesize]{yes} (exec);
+  \draw[arr] (safe.north) -- ++(0,0.45) -| node[pos=0.25,above,font=\footnotesize]{no: try the next pair} ($(ltl.north west)+(0.4,0)$);
+  \draw[arr,dashed] (reach) -- node[right,font=\footnotesize]{no pair left} (fs);
+\end{tikzpicture}
+\caption{One SanDRA decision step. The LLM proposes, the verifier disposes.}
+\label{fig:sandra-pipeline}
+\end{figure}
+
+\section{One decision step in detail}
+
+The step is implemented in \code{Decider.decide} in \code{sandra/decider.py}; the
+highway-env loop is \code{HighEnvDecider} in \code{sandra/highenv/decider.py}.
+
+\begin{enumerate}
+  \item \textbf{Describe.} The describer (\code{sandra/commonroad/describer.py},
+        \code{CommonRoadDescriber}; base class in \code{sandra/describer.py})
+        writes a system prompt (role of the driver, available actions with their
+        meaning, optionally the traffic rules, the last executed actions) and a
+        user prompt (the ego vehicle's speed and lane, each nearby vehicle's lane,
+        distance, relative speed and time-to-collision from CommonRoad-CriMe) and
+        a JSON schema for the answer.
+  \item \textbf{Ask the LLM.} \code{get_structured_response} (\code{sandra/llm.py})
+        sends the prompts to OpenAI or Ollama, with a timeout enforced by
+        \code{SIGALRM}. The answer contains a chain of thought and the
+        \code{best_combination}, \code{second_best_combination} and
+        \code{third_best_combination}, each a pair (longitudinal, lateral).
+  \item \textbf{Parse} the ranking into $k = 3$ pairs
+        (\code{Decider._parse_action_ranking}).
+  \item \textbf{Verify} each pair in order with the \code{ReachVerifier}
+        (\code{sandra/commonroad/reach.py}). The first pair that returns
+        \code{VerificationStatus.SAFE} is returned and executed.
+  \item \textbf{Fail-safe.} If no pair verifies, the decider returns
+        (DECELERATE, FOLLOW\_LANE). In highway-env the vehicle controller is
+        made more aggressive for this case (stronger braking gains).
+\end{enumerate}
+
+\section{Actions and their formulas}
+
+There are four longitudinal and three lateral actions (\code{sandra/actions.py}),
+so up to $4 \times 3 = 12$ pairs (9 if STOP is not offered). Each action has an
+LTLf template (\code{ActionLTL} in \code{sandra/verifier.py}); with $a_{\lim} = 0.2$\,m/s\textsuperscript{2}:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Action & Formula & Meaning \\ \midrule
+ACCELERATE & \code{G (a > 0.2)} & accelerate during the whole horizon \\
+DECELERATE & \code{G (a < -0.2)} & brake during the whole horizon \\
+KEEP & \code{G (a <= 0.2 & a >= -0.2)} & keep the speed \\
+STOP & \code{FG (InStandstill)} & come to a standstill and stay \\ \midrule
+FOLLOW\_LANE & \code{G (InCurrentLane)} & stay in the current lane \\
+CHANGE\_LEFT & \code{FG (InLeftAdjacentLane)} & end up in the left lane \\
+CHANGE\_RIGHT & \code{FG (InRightAdjacentLane)} & end up in the right lane \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The verifier replaces the lane placeholders by disjunctions over the lanelet IDs
+of that lane (\code{ReachVerifier.parse_action}, \code{_format_lane_clause}),
+e.g.\ \code{InCurrentLane} $\to$ \code{InLanelet_3 | InLanelet_7}, using the
+\code{EgoLaneNetwork} (\code{sandra/utility/road_network.py}), which knows the
+ego vehicle's current, left and right lanes. Lane changes into a lane that does
+not exist or runs in the opposite direction are not offered (they raise an
+assertion when verified directly). The longitudinal templates are additionally
+enforced as bounds on the ego vehicle's acceleration in the reachability
+configuration (e.g.\ KEEP sets \code{a_lon_min} $=-0.2$, \code{a_lon_max} $=0.2$).
+
+\section{Traffic rules}
+
+The original rules are German interstate rules (\code{InterstateRule} in
+\code{sandra/rules.py}). Two flags control them: \flag{use_rules_in_prompt}
+(the LLM is told the rules) and \flag{use_rules_in_reach} (the verifier enforces
+them). The encodings in \code{ReachVerifier.parse_traffic_rule} are:
+
+\begin{description}[leftmargin=1cm]
+  \item[\RG{1} safe distance] Find the vehicle ahead in the same lanelet
+     (\code{_preceding_veh_id}); then \code{G (SafeDistance_V<id>)}. Under
+     set-based prediction the code instead builds the formula on obstacle
+     \code{85748}, a phantom vehicle that exists only in the converted
+     highway-env scenarios, with a constant-velocity prediction:
+     \code{G (!Behind_V85748 | SafeDistance_V85748)}. This detail matters in
+     Phase~7 (Section~\ref{sec:p7-e0rules}).
+  \item[\RG{2} no unnecessary braking] Not a formula: the ego vehicle's
+     minimum acceleration is limited to $-2$\,m/s\textsuperscript{2}.
+  \item[\RG{3} speed limit] \code{G (KeepsBrakeSpeedLimit &} \code{KeepsFovSpeedLimit &} \code{KeepsTypeSpeedLimit &} \code{KeepsLaneSpeedLimit)}.
+\end{description}
+
+The rule formulas are conjoined with the action formula: an action is safe
+only if it can be carried out while keeping all enforced rules.
+
+\section{Predictions in SanDRA}
+
+\flag{use_sonia}~=~False (default) uses constant-velocity prediction along the
+lane with $h = 15$ steps of 0.2\,s (3\,s). \flag{use_sonia}~=~True uses SPOT in
+\code{verify_sonia} with $h = 8$ (1.6\,s). All vehicles share one SPOT parameter
+set: $a_{\max} = 12$\,m/s\textsuperscript{2}, $v_{\max} = 30$\,m/s, occupancy
+models M1, M2 and M3 on, optionally ``only in lane''. SPOT's ego vehicle is
+hard-coded as 5\,m $\times$ 2\,m with $a_{\max} = 6$\,m/s\textsuperscript{2}.
+
+\section{Labels, open loop and fine-tuning}
+
+To measure whether the LLM picks ``human-like'' actions, the recorded ego
+trajectory of a dataset scenario is \emph{labelled} with the action whose
+formula it satisfies (\code{TrajectoryLabeler} in \code{sandra/labeler.py}).
+The open-loop protocol (\code{sandra/utility/batch.py}, \code{batch_labelling})
+asks the LLM once per scenario and reports \SafeK{1}, \SafeK{3} (verified with
+the recorded futures as most-likely prediction) and Top-1/Top-3 accuracy (label
+among the ranked pairs); \code{experiments/mona_analysis.py} computes them with
+column names \code{Safe_Top1}, \code{Safe_TopK}, \code{Match_Top1},
+\code{Match_TopK}. \code{sandra/finetuning/} holds the fine-tuning pipeline:
+about 2000 highD training scenarios, the labelled pair ranked first, the rest
+filled with random feasible pairs, LoRA fine-tuning of Qwen (and a fine-tuned
+GPT-4o).
+
+\section{Published results}
+\label{sec:paper-results}
+
+The paper's closed-loop Table~IV, setting 1 (highway-env, 4 lanes, density 2.0),
+which Phase~0 reproduces, and its DiLu comparison:
+
+\begin{center}\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Method & Success & Coll.-free & \RG{1} & \RG{2} & \RG{3} & Succ.\ steps & Distance & Fail-safe \\ \midrule
+Most-likely, no rules & 83.3\,\% & 28.5 & 23.3 & 21.7 & 28.5 & 15.3 & 114.4\,m & 6.5\,\% \\
+Most-likely, rules & 100.0\,\% & 30.0 & 28.5 & 26.8 & 30.0 & 20.0 & 84.4\,m & 25.2\,\% \\
+Set-based, no rules & 100.0\,\% & 30.0 & 25.0 & 16.2 & 30.0 & 16.5 & 113.6\,m & 3.8\,\% \\
+Set-based, rules & 100.0\,\% & 30.0 & 28.4 & 25.3 & 30.0 & 20.8 & 85.6\,m & 25.9\,\% \\
+DiLu (memory off) & 93.3\,\% & 27.7 & 15.7 & 24.4 & 27.7 & 12.3 & 116.5\,m & -- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Step metrics count steps out of 30 per run: collision-free steps, steps
+compliant with each rule, and ``success steps'' that are collision-free and
+compliant with all rules. \textbf{DiLu} (ICLR 2024) is an LLM driving agent
+without verification; these are the paper's numbers, cited, not re-run here.
+In open loop (800 MONA scenarios) the paper reports \SafeK{3} with fail-safe of
+100\,\%, and runtimes of 0.67\,s per query for Qwen3 against 5.56\,s for GPT-4o,
+with 0.033\,$\pm$\,0.018\,s per verification.
+
+\section{Code map of the original}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Path & Content \\ \midrule
+\code{commonroad_run.py} & one decision on a CommonRoad scenario \\
+\code{highwayenv_run.py} & the highway-env experiment grid \\
+\code{sandra/config.py} & \code{SanDRAConfiguration}, \code{HighwayEnvConfig} \\
+\code{sandra/actions.py}, \code{sandra/verifier.py} & actions, LTLf templates, verifier base class \\
+\code{sandra/rules.py} & \code{InterstateRule} \\
+\code{sandra/decider.py}, \code{sandra/highenv/decider.py} & decision step, highway-env loop \\
+\code{sandra/describer.py}, \code{sandra/commonroad/describer.py} & prompts \\
+\code{sandra/llm.py} & OpenAI / Ollama calls \\
+\code{sandra/commonroad/reach.py} & \code{ReachVerifier} \\
+\code{sandra/commonroad/plan.py} & reactive planner in the driving corridor \\
+\code{sandra/highenv/highenv_scenario.py} & highway-env state $\to$ CommonRoad scenario \\
+\code{sandra/utility/road_network.py} & \code{RoadNetwork}, \code{EgoLaneNetwork} \\
+\code{sandra/labeler.py} & trajectory labels \\
+\code{sandra/utility/batch.py} & MONA open-loop batch \\
+\code{sandra/finetuning/} & fine-tuning data and notebook \\
+\code{experiments/} & analysis scripts of the paper's figures and tables \\
+\code{test/} & unit tests \\
+\bottomrule
+\end{tabularx}
+\end{center}

@@ -1,0 +1,195 @@
+\chapter{Local setup and reproduction}
+\label{ch:setup}
+
+This chapter takes you from a fresh machine to running every part of the
+project. The short version is \code{docs/india/SETUP.md} in the repository.
+Everything except the datasets is automated; the datasets cannot be committed
+because their licences were not confirmed for redistribution.
+
+\section{Requirements}
+
+\begin{itemize}
+  \item Ubuntu 22.04 (native or WSL2 on Windows). Other Linux distributions work with the
+        equivalent packages. macOS and native Windows are not supported by the C++ dependencies.
+  \item Python 3.10 (3.11 should work; everything was produced with 3.10.12).
+  \item About 15\,GB of disk (dependencies, data, scenarios), 12\,GB of RAM recommended.
+  \item For the local LLM: an NVIDIA GPU with 8\,GB (or patience on CPU), Ollama.
+        Alternatively an OpenAI API key (paid).
+\end{itemize}
+
+\section{What goes where}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.35cm, every node/.style={font=\small}]
+  \node[block,text width=5.4cm,align=left] (repo) {\textbf{SanDRA/} (this repository)\\
+    \code{.venv/} Python environment\\
+    \code{data/raw/iitd/} downloaded CSVs\\
+    \code{data/scenarios/india/} converted scenarios\\
+    \code{data/calibration/} limits (committed)\\
+    \code{outputs/}, \code{results/} run outputs};
+  \node[extblock,right=2.4cm of repo,text width=5.4cm,align=left] (deps) {\textbf{deps/} (\code{$SANDRA_DEPS}, sibling folder)\\
+    \code{spot-2.11.6/} LTL library sources\\
+    \code{commonroad-reach-semantic/} @ 0903148\\
+    \code{spot-sonia/} @ 1e20d8a\\
+    \code{crmonitor-site/} optional};
+  \node[extblock,below=1.2cm of deps,text width=5.4cm,align=left] (local) {\textbf{\textasciitilde/.local/} (\code{$SANDRA_PREFIX})\\ Spot libraries, headers, Python bindings};
+  \node[extblock,below=1.2cm of repo,text width=5.4cm,align=left] (ollama) {\textbf{Ollama} (system service)\\ model \code{qwen3:8b}};
+  \draw[arr,dashed] (deps) -- node[above,font=\scriptsize,fill=white,align=center]{built\\into .venv} (repo);
+  \draw[arr,dashed] (local) -- node[below,font=\scriptsize,fill=white,sloped]{.pth file} (repo.south east);
+  \draw[arr,dashed] (ollama) -- node[right,font=\scriptsize,fill=white]{HTTP localhost:11434} (repo);
+\end{tikzpicture}
+\caption{Where the setup puts things.}
+\end{figure}
+
+\section{Step by step}
+
+\begin{lstlisting}[language=bash]
+git clone https://github.com/neel685/SanDRA.git
+cd SanDRA
+git checkout feature/laneless-india
+
+scripts/setup/setup_all.sh        # runs steps 0-5 below (30-60 min)
+source scripts/env.sh             # in EVERY new shell
+python scripts/check_setup.py     # each required line must say OK
+scripts/run_tests.sh              # about 1 minute
+\end{lstlisting}
+
+Or the same through \code{make setup}, \code{make check}, \code{make test}. The steps
+can be run one by one and re-run safely:
+
+\begin{description}[leftmargin=0.5cm,style=nextline]
+  \item[Step 0: \code{scripts/setup/00_system_packages.sh}] (sudo) apt packages: build-essential,
+     g++-10, CMake, Boost, Eigen, GMP, OpenMP, yaml-cpp, Python 3.10 venv/dev headers, ffmpeg.
+     g++-10 is required; newer default compilers fail on the CommonRoad C++ code.
+  \item[Step 1: \code{scripts/setup/01_python_env.sh}] creates \code{.venv} and installs
+     \code{requirements/lock.txt}, the exact package versions of every result. It also writes a
+     \code{.pth} file so that \code{import sandra} works from \code{tools/} and \code{test/}.
+     Set \code{PIP_INDEX_URL} to a mirror if pypi.org is slow.
+  \item[Step 2: \code{scripts/setup/02_spot_ltl.sh}] downloads Spot 2.11.6 (LTL to automata),
+     configures it for the venv's Python, builds and installs to \code{~/.local}, and links its
+     Python bindings into the venv (10--20 min).
+  \item[Step 3: \code{scripts/setup/03_reach_semantic.sh}] clones
+     \code{commonroad-reach-semantic}, branch \code{feature/sandra}, checks out the pinned commit and
+     builds it into the venv without build isolation, with \code{CMAKE_POLICY_VERSION_MINIMUM=3.5}
+     and \code{JOBS=4} (10--30 min). \code{REACH_COMMIT=branch} builds the branch head instead.
+  \item[Step 4: \code{scripts/setup/04_spot_sonia.sh}] the same for SPOT (\code{spot-sonia},
+     pinned commit).
+  \item[Step 5: \code{scripts/setup/05_ollama.sh}] checks Ollama is installed and running and
+     pulls \code{qwen3:8b}; prints the optional \code{OLLAMA_NUM_PARALLEL=2} setting.
+  \item[Step 6 (optional): \code{scripts/setup/06_crmonitor_optional.sh}] installs the rule monitor
+     (with CPU-only torch) into \code{deps/crmonitor-site}; only needed for Phase~0's \RG{} rule
+     metrics.
+\end{description}
+
+\code{scripts/env.sh} must be sourced in every shell: it selects g++-10, adds
+\code{~/.local} to the compiler and loader paths, sets
+\code{COMMONROAD_REACH_SEMANTIC_ROOT}, makes matplotlib and pygame headless
+(\code{MPLBACKEND=Agg}, \code{SDL_VIDEODRIVER=dummy}) and activates \code{.venv}.
+
+\section{Data}
+
+Download the IIT Delhi UAV dataset from Zenodo (DOI 10.5281/zenodo.17745347; take
+\emph{all versions} of the record, each version holds one site) and put the CSVs, with
+their original names, at:
+
+\begin{lstlisting}
+data/raw/iitd/DEL2/Micropscopic Vehicle Trajectories.csv
+data/raw/iitd/DEL3/MVT_DEL 3.csv
+data/raw/iitd/DEL4/DEL_4.csv
+data/raw/iitd/DEL5/DEL_5.csv
+data/raw/iitd/NDA/NDA_1.csv
+data/raw/iitd/NDA/NDA_2.csv
+\end{lstlisting}
+
+The paths are configured in \code{sandra/india/iitd_sites.yaml}. Then
+\code{scripts/reproduce/phase1_convert.sh} writes the scenarios to
+\code{data/scenarios/india/<site>/dt<dt>/strips-<w>/} and \code{lanes/} (each XML with a
+\code{.meta.json} side file holding the vehicle classes). The calibrated limits and the
+class map are committed, so Phases 3--7 need only the conversion.
+
+\section{Running SanDRA}
+
+\paragraph{One decision, original SanDRA, paper's case study:}
+\begin{lstlisting}[language=bash]
+python tools/run_commonroad.py --ollama qwen3:8b --no-think --timeout 90          # most-likely
+python tools/run_commonroad.py --ollama qwen3:8b --no-think --timeout 90 --sonia  # SPOT
+\end{lstlisting}
+
+\paragraph{One decision on a converted Indian scenario, all extensions on:}
+\begin{lstlisting}[language=python]
+from sandra.config import SanDRAConfiguration
+from sandra.decider import Decider
+from sandra.india.pipeline import build_pipeline
+
+config = SanDRAConfiguration()
+config.use_ollama, config.model_name = True, "qwen3:8b"
+config.ollama_think, config.llm_timeout = False, 90
+config.use_strips, config.describer_mode = True, "strip"
+config.use_sonia, config.spot_per_type, config.h = True, True, 8
+config.rule_set, config.use_rules_in_reach, config.use_rules_in_prompt = "india", True, True
+config.rule_priority, config.follower_responsible = True, True
+
+path = "data/scenarios/india/DEL4/dt0.2/strips-1/IND_DEL4-1_5314_T-36008.xml"
+describer, verifier, strips = build_pipeline(path, config)
+decider = Decider(config, describer, verifier, save_path="outputs/demo")
+print(decider.decide())   # e.g. (LongitudinalAction.KEEP, StripLateralAction.KEEP_STRIPS)
+\end{lstlisting}
+
+\paragraph{Original highway-env experiment:} \code{python highwayenv_run.py} (original), or the
+batch tool \code{tools/run_highenv_batch.py} (resumable, subsets of the grid).
+
+\section{Reproducing each phase}
+
+One script per phase, exactly the commands behind \code{docs/india/RESULTS.md}
+(\code{make phase0} \dots\ \code{make phase7}):
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+Script & Needs & What it does, time \\ \midrule
+\code{phase0_baseline.sh} & LLM, crmonitor & case study + 40 highway-env runs + metrics; $\sim$4\,h \\
+\code{phase1_convert.sh} & data & conversion of all sites, site plot, feasibility gate; $\sim$15\,min \\
+\code{phase2_calibration.sh} & scenarios & limits, coverage test at p95/p99/p99.5, lane map, figure; $\sim$15\,min \\
+\code{phase3_setbased.sh} & scenarios & per-type set-based evaluation and ablations; $\sim$1\,h \\
+\code{phase4_strips.sh} & scenarios & strip vs lane actions, 0.7/1.5\,m strips, containment cost; hours \\
+\code{phase5_rules.sh} & scenarios & clearance calibration, rules with both \RIN{3} variants; $\sim$1\,h \\
+\code{phase6_labels.sh} & scenarios & labels and their verification; $\sim$10\,min \\
+\code{phase7_eval.sh} & LLM, scenarios & open-loop conversion and evaluation, closed loop, analysis, figures; 10--12\,h \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+LLM outputs vary between runs, so Phase~0 and Phase~7 numbers reproduce within the variance
+reported in Phase~7 (about $\pm$3\,pp on \SafeK{1}), not exactly. All other phases are deterministic.
+
+\section{Tests}
+
+\code{scripts/run_tests.sh} runs every test file in its own pytest process (the reasons are
+bugs \#8 and \#55 of Chapter~\ref{ch:bugs}). \code{--india} runs only the fork's tests (69 tests,
+about 25\,s). \code{WITH_LLM=1} also runs \code{test_highenv_decider.py}, which calls the LLM.
+Expected: everything passes except the 2 known upstream failures in \code{test_verifier.py} and,
+with the LLM, the 4 in \code{test_highenv_decider.py}.
+
+\section{Troubleshooting}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Symptom & Cause and fix \\ \midrule
+\code{cc1plus: fatal error: Killed} & out of memory: \code{JOBS=2 scripts/setup/03_reach_semantic.sh} \\
+CMake policy / minimum-version error & export \code{CMAKE_POLICY_VERSION_MINIMUM=3.5} when building by hand \\
+\code{ModuleNotFoundError: spot} & step 2 missing, or its \code{.pth} points to another Python version \\
+\code{ModuleNotFoundError: sandra} & run from the repository, or re-run step 1 (\code{.pth} file) \\
+tests open windows and wait & \code{scripts/env.sh} not sourced; use \code{scripts/run_tests.sh} \\
+\code{pytest test/} hangs & run file by file (\code{scripts/run_tests.sh}) \\
+\code{X Error ... BadRROutput} & headless: \code{SDL_VIDEODRIVER=dummy} (in \code{env.sh}) \\
+LLM timeouts & model loading or GPU busy; \code{--timeout 90}, close other GPU programs \\
+very slow LLM & reasoning on: \code{--no-think} / \code{ollama_think=False} \\
+RAM full during batches & \code{ollama stop qwen3:8b} after runs; fewer workers \\
+\code{Buffering polygon failed} abort & C++ abort in reach-semantic; tools isolate scenarios in child processes \\
+``Failed to compute curvilinear distance'' & harmless upstream message \\
+``could not update ... ID: 0'' & harmless SPOT warning \\
+\bottomrule
+\end{tabularx}
+\end{center}

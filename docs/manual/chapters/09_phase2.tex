@@ -1,0 +1,119 @@
+\chapter{Phase 2: per-class limits and the coverage test (C2, part 1)}
+\label{ch:phase2}
+
+\textbf{Goal.} Measure how fast each class of Indian road user really drives and
+accelerates, turn that into SPOT limits, and test whether the resulting
+set-based predictions actually contain what vehicles did. Without this test,
+``formally safe'' would only be a claim.
+
+\section{Calibration}
+
+\code{tools/calibrate_limits.py} pools the first 70\,\% of every recording
+(the \emph{training split}; the rest is \emph{held out} for testing) of all six
+sites, smooths each track as the converter does, and computes per class the
+95th, 99th and 99.5th percentiles of speed, positive and negative longitudinal
+acceleration, $|$lateral acceleration$|$ and total $|a|$. Classes with fewer
+than 50 tracks are flagged uncalibrated and get cautious defaults. The result is
+\code{data/calibration/limits.json} (committed).
+
+\begin{center}\small
+\begin{tabular}{lrcrrrrr}
+\toprule
+Class & Tracks & Calibrated & $v$ p99 [m/s] & $a_{\text{lon}}^{+}$ p99 & $a_{\text{lon}}^{-}$ p99 & $|a_{\text{lat}}|$ p99 & $|a|$ p99 \\ \midrule
+M2W two-wheeler & 5374 & yes & 15.7 & 1.48 & 2.05 & 0.82 & 1.86 \\
+M3W auto & 2251 & yes & 12.5 & 1.39 & 2.17 & 0.36 & 1.76 \\
+Car & 6592 & yes & 16.4 & 2.13 & 3.06 & 0.37 & 2.49 \\
+LCV & 1326 & yes & 13.4 & 2.80 & 2.81 & 0.34 & 2.82 \\
+Bus & 242 & yes & 12.2 & 3.96 & 5.53 & 0.28 & 4.59 \\
+HCV & 277 & yes & 15.1 & 5.09 & 6.27 & 0.51 & 5.59 \\
+Bicycle & 44 & \textbf{no} & 6.7 & 0.79 & 1.37 & 0.42 & 1.15 \\
+Pedestrian & 41 & \textbf{no} & 3.6 & 0.86 & 0.76 & 0.58 & 0.90 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent Accelerations in m/s\textsuperscript{2}.
+
+\begin{itemize}
+  \item SPOT limits per class: $v_{\max}$ = speed percentile, $a_{\max}$ = total $|a|$,
+        \code{a_max_long}/\code{a_min_long} from the signed longitudinal values.
+  \item Uncalibrated classes never get less than their observed p99.5: bicycles get
+        original SanDRA's 12\,m/s\textsuperscript{2} and 30\,m/s, pedestrians 3.65\,m/s and
+        1.02\,m/s\textsuperscript{2} (SPOT's own pedestrian default of 2\,m/s is below the data).
+  \item Two-wheelers have by far the largest lateral acceleration: they weave. SPOT has no
+        separate lateral limit (Phase~3).
+  \item Bus and HCV accelerations look high for heavy vehicles, probably tracking jitter of the
+        large boxes; this errs on the safe side.
+\end{itemize}
+
+\section{The coverage test}
+
+\code{tools/coverage_test.py} takes 120 held-out scenarios (20 per site), runs SPOT
+for every road user with $h = 8$ at $\Delta t = 0.2$\,s on the strip map, and checks
+at every step whether the real footprint lies inside the predicted occupancy (a
+footprint counts as covered if at most 1\,\% of its on-map area is outside):
+1816 road users, 13898 footprint-steps.
+
+\begin{bugbox}{Vehicles leaving the camera view brake at 11 m/s\texorpdfstring{\textsuperscript{2}}{2}}
+\textbf{Symptom:} the first coverage runs missed footprints even with generous limits.
+\textbf{Cause:} at the image edge the tracking box is cut off and smoothing is least reliable;
+88\,\% of the misses of even calibrated occupancy were within 12 steps of their track's end.
+\textbf{Fix:} 0.7\,s are trimmed at both ends of every track piece in the converter and in the
+calibration; scenarios and limits were regenerated.
+\end{bugbox}
+
+\begin{bugbox}{Road ends counted as misses}
+SPOT clips occupancy to the lanelets, so vehicles still recorded a few metres past the end of the
+road looked uncovered. Coverage now uses only the on-map part of a footprint and skips steps where
+less than half of it is on the map (8 of 13906 steps).
+\end{bugbox}
+
+\textbf{Footprints.} As decided at the Phase~1 review, autos and buses now use real
+footprints (1.3\,$\times$\,2.65\,m and 2.6\,$\times$\,12\,m) instead of the CSV boxes
+(flag \code{use_class_size} in \code{class_map.yaml}).
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{Xrrrr}
+\toprule
+SPOT configuration & Steps covered & Vehicles always covered & Mean area & Time/obstacle \\ \midrule
+(a) original SanDRA ($a_{\max}$ 12, $v_{\max}$ 30) & 98.8\,\% & 97.8\,\% & 140\,m\textsuperscript{2} & 4.1\,ms \\
+(b) (a) with lane changes allowed & 98.8\,\% & 97.8\,\% & 140\,m\textsuperscript{2} & 4.3\,ms \\
+(c) per-type p99, lane changes for M2W/M3W & 97.3\,\% & 94.4\,\% & 46\,m\textsuperscript{2} & 2.7\,ms \\
+(c) with lane changes for all & 97.3\,\% & 94.4\,\% & 46\,m\textsuperscript{2} & 2.9\,ms \\
+\textbf{(c) per-type p99, lane changes for all, M3 off} & \textbf{99.7\,\%} & \textbf{99.6\,\%} & \textbf{48\,m\textsuperscript{2}} & 2.8\,ms \\
+same at p95 / p99.5 & 99.3 / 99.8\,\% & 98.6 / 99.7\,\% & 30 / 57\,m\textsuperscript{2} & \\
+lane map: (a) / per-type p99, M3 off & 98.3 / 99.8\,\% & 97.0 / 99.7\,\% & 139 / 48\,m\textsuperscript{2} & \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{phase2_coverage.png}
+\caption{Step coverage and mean occupancy area per vehicle class for three SPOT configurations.}
+\end{figure}
+
+\begin{keyidea}[SPOT's M3 does not hold in lane-less traffic]
+M3 assumes other vehicles keep a safe distance to the ego vehicle and removes their occupancy in the
+ego vehicle's lane. In Indian traffic vehicles cut in close, so the assumption fails: switching M3
+off removed every miss in the traced example and raised coverage from 97.3\,\% to 99.7\,\%.
+Original SanDRA's default, which keeps M3, misses 1.2\,\% of steps despite its much larger limits.
+\end{keyidea}
+
+\begin{itemize}
+  \item \textbf{H3 holds}: per-type limits without M3 cover 99.7\,\% of steps (every class
+        $\ge$\,99.2\,\%, autos lowest) with a third of the default's area. The area gain is largest
+        for two-wheelers and autos (119--124\,m\textsuperscript{2} $\to$ 24--25\,m\textsuperscript{2}).
+  \item Lane-change constraints have no effect on the strip map.
+  \item The remaining 0.3\,\% misses are vehicles that brake or accelerate beyond their class p99,
+        which a p99 limit allows by design.
+\end{itemize}
+
+\textbf{Decision for Phase~3}: per-type SPOT uses p99 limits, M3 off, lane changes allowed
+for every class (not only two-wheelers and autos as planned).
+
+\textbf{SPOT API notes} (read in the spot-sonia sources): \code{updateProperties} takes
+\texttt{\{class: \{id: \{property: value\}\}\}}, with id 0 meaning all of the class; a rejected
+update is only logged as a warning, so \code{fail_on_rejected_update} turns it into an error;
+SPOT raises an obstacle's $v_{\max}$/$a_{\max}$ to its current value if that is higher. The
+``could not update ... ID: 0'' warning in every original run is harmless (the update is repeated
+after the scenario is registered).

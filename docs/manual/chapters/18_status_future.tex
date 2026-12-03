@@ -1,0 +1,115 @@
+\chapter{Status, limitations and future work}
+\label{ch:future}
+
+\section{What is done}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lXl}
+\toprule
+Item & State & Where \\ \midrule
+Phase 0 baseline & reproduced Table IV setting 1 with qwen3:8b & Ch.~\ref{ch:phase0} \\
+C6 converter & six sites, strip and lane maps, closed- and open-loop scenario sets & Ch.~\ref{ch:phase1} \\
+C2 calibration and coverage & limits per class; 99.7\,\% coverage (H3 holds) & Ch.~\ref{ch:phase2} \\
+C2 in the verifier & per-type SPOT, phantoms, relevance filter & Ch.~\ref{ch:phase3} \\
+C1 strip actions & with the containment fix; width sweep (E6, without LLM) & Ch.~\ref{ch:phase4}, \ref{ch:corrections} \\
+C3 Indian rules & \RIN{1}--\RIN{5}, follower responsibility, \RIN{3} variant & Ch.~\ref{ch:phase5} \\
+C4 rule priority & implemented and evaluated & Ch.~\ref{ch:phase5}, \ref{ch:phase7} \\
+C5 describer and labeler & strip describer, labels; fine-tuning not done & Ch.~\ref{ch:corrections} \\
+Level 1 open loop & 300 scenarios, E0/E1/E4/E5/B1/B2, ablations, variance & Ch.~\ref{ch:phase7} \\
+Level 2 closed loop & 80 runs, E0/E3/E4/E5/B1/B2 & Ch.~\ref{ch:phase7} \\
+Hypotheses & H1 partly, H2 partly, H3 holds, H4 weakly, H5 open loop only & Sec.~\ref{sec:hypotheses} \\
+Repository & setup scripts, reproduction scripts, tests, this manual & Ch.~\ref{ch:setup} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Not done, relative to the original plan}
+
+\begin{enumerate}
+  \item \textbf{Fine-tuning (part of C5 / E7, RQ6).} LoRA fine-tuning of Qwen on Indian labels,
+        mirroring \code{sandra/finetuning/} (about 2000 training scenarios, the labelled pair ranked
+        first, the rest random feasible pairs, rules and commands excluded), then base vs fine-tuned.
+        Needs approval (plan stop point); several hours of GPU training. The labeler and the
+        held-out split already exist, so the training data can be generated directly.
+  \item \textbf{The rest of E7}: lane vs strip describer on the same map. Partly covered (E0 uses the
+        lane describer on the lane map, E1 the strip describer on the strip map), but not isolated.
+  \item \textbf{Level 3, reactive closed loop.} CommonRoad-SUMO with SUMO's sublane model (check it is
+        supported first) or TrafficFluid-Sim. ``Not required for the thesis'' in the plan, but it would
+        remove the main weakness of Level~2: followers that cannot react (rear hits in 40--80\,\% of runs).
+  \item \textbf{Full scale.} Open loop 300 instead of 800 scenarios; closed loop 1 run on 5 egos per
+        setting instead of 10 egos $\times$ 3 repetitions. With 30 runs per experiment, the E0 vs strip
+        fail-safe difference ($p$ = 0.15--0.41 now) might become significant. Roughly one more night of
+        runs per experiment pair on the same laptop.
+  \item \textbf{E2 and E6 in closed loop}: default SPOT on strips, and the strip-width sweep, with the LLM.
+        Both were measured without LLM only.
+  \item \textbf{\RG{} robustness with crmonitor} for E0 in Phase~7; only \RIN{} robustness is reported.
+  \item \textbf{GPT-4o runs} (paid): Phase~0 distance check (about US\$13) and/or Phase~7 with a stronger
+        model. Not run; needs approval and a cost estimate.
+  \item \textbf{DiLu}: the plan allowed citing the paper's numbers (done here, Section~\ref{sec:paper-results})
+        or re-running DiLu in highway-env from its repository (not done). DiLu cannot run on the Indian
+        data, so a re-run would only check the Phase~0 baseline.
+  \item \textbf{Other datasets}: Chennai mixed traffic (Kanagaraj et al.) and SkyEye Ahmedabad
+        (intersections) were planned as optional; the converter's per-type support already covers
+        bicycles and pedestrians for them.
+  \item \textbf{S3 site choice}: the plan's S3 = DEL3 was kept, although Phase~1 measured DEL2 as the
+        slowest site. A closed-loop setting on DEL2 alone would test real congestion.
+\end{enumerate}
+
+\section{What ``complete coverage'' of the plan would need}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{Xll}
+\toprule
+Work & Rough effort & Needs approval \\ \midrule
+Closed loop at 10 egos $\times$ 3 reps for E0/E3/E5/B1/B2 (+E4 in S3) & 2--3 nights of runs & no \\
+Open loop at 800 scenarios & 1 night & no \\
+E2 and E6 in closed loop & 1 night & no \\
+\RG{} robustness for E0 (crmonitor on the closed-loop traces) & half a day & no \\
+DEL2 as a congested setting & 1 night & no \\
+Fine-tuning (data generation, LoRA training, evaluation) & 2--3 days & \textbf{yes} \\
+Level 3 with SUMO sublane model & 1--2 weeks & \textbf{yes} \\
+GPT-4o Phase 0 / Phase 7 & hours; US\$13+ & \textbf{yes} (cost) \\
+DiLu re-run in highway-env & half a day & no \\
+Chennai / SkyEye conversion & days each & no \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Known limitations}
+
+\begin{itemize}
+  \item \textbf{The guarantee is conditional}: actions are safe only if other road users stay within
+        their modelled limits (p99 of the data). 0.3\,\% of footprint-steps exceeded them in the coverage
+        test; vehicles beyond p99 exist by definition.
+  \item \textbf{SPOT has no lateral-acceleration limit}: lateral spread is bounded only through the total
+        acceleration, which is conservative for weaving two-wheelers.
+  \item \textbf{Data}: straight midblock sections only (no intersections, no curves); fixed class
+        footprints from the tracker; tracking accuracy in dense mixed traffic not fully validated; NDA
+        sites have ramps and U-turn flows; bicycles and pedestrians too rare to calibrate.
+  \item \textbf{Rules}: clauses UNVERIFIED against the official gazette text; 50\,km/h assumed because the
+        data has no signed limits; \RIN{2} has no legal clause and rests on data.
+  \item \textbf{Closed loop is non-reactive}; rear hits are excluded from ``at fault'' by convention.
+  \item \textbf{One small local LLM}, non-deterministic at default temperature; its caution (mostly
+        decelerating) shapes the distance results more than the verifier does. Latency 12\,s per
+        decision on a laptop GPU is far from real time (the paper: 0.67\,s on its hardware).
+  \item \textbf{Upstream issues found but not fixed}: \RG{1}'s phantom 85748 under SPOT, C++
+        \code{SafeDistance_V} using the action's braking (likely affects \RG{1}), unbounded LLM retries,
+        the reach-semantic frame offset of position predicates, process aborts in the C++ backend.
+        They could be reported upstream.
+  \item \textbf{Test suite} hangs when run in one pytest process; the cause is unknown
+        (\code{scripts/run_tests.sh} avoids it).
+\end{itemize}
+
+\section{Suggested next steps}
+
+\begin{enumerate}
+  \item Scale up the closed loop (10 egos $\times$ 3 repetitions) and add DEL2 as a congested setting:
+        cheapest way to firm up H1, H2 and H4.
+  \item Run \RG{} robustness on E0's traces to complete the Table~IV format.
+  \item With approval: fine-tune Qwen on Indian strip labels (RQ6), then compare base vs fine-tuned in
+        open loop. The LLM's preference for left shifts (34\,\% of top-1 choices, while only 18\,\% of human labels change strips at all) is a natural
+        target.
+  \item With approval: Level 3 in SUMO to remove the non-reacting-follower artefact.
+  \item Report the upstream issues to the SanDRA and reach-semantic maintainers (only if wanted; the fork
+        never pushes upstream).
+\end{enumerate}

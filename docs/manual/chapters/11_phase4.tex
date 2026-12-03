@@ -1,0 +1,91 @@
+\chapter{Phase 4: strip actions (C1)}
+\label{ch:phase4}
+
+\textbf{Goal.} Give SanDRA lateral actions that make sense on a lane-less road,
+verify them with the same reachability analysis, and measure whether they
+give more safe options than lane actions.
+
+\section{Implementation}
+
+\begin{forkbox}[Strip actions, flag \flag{use_strips}]
+\begin{itemize}
+  \item \code{StripLateralAction} in \code{sandra/actions.py}: KEEP\_STRIPS,
+        SHIFT\_LEFT\_1..3, SHIFT\_RIGHT\_1..3, ENTER\_GAP. Lane actions are untouched.
+  \item LTLf templates in \code{ActionLTL} with \emph{placeholders}:
+        KEEP\_STRIPS = \code{G (InStripsCurrent)}, SHIFT\_LEFT\_$k$ = \code{FG (InStripsLeft<k>)},
+        SHIFT\_RIGHT\_$k$ = \code{FG (InStripsRight<k>)}, ENTER\_GAP = \code{FG (InGap)}.
+        Every template string is distinct: Python enums with equal values become aliases of
+        each other (a test checks this).
+  \item \code{EgoStripNetwork} (\code{sandra/utility/road_network.py}), parallel to
+        \code{EgoLaneNetwork}: the occupied strips from the lateral extent of the ego footprint;
+        shifted sets for $k = 1..K$, clipped at the road edge (a shift entirely off the road is not
+        offered); free gaps from obstacles within $\max(10\,\text{m}, 2\,\text{s}\cdot v)$ ahead,
+        at least ego width + 0.5\,m wide.
+  \item \code{ReachVerifier.parse_action} replaces each placeholder by a disjunction
+        \code{InLanelet_i | InLanelet_j | ...} of the strip lanelets of that set.
+  \item The decider accepts strip actions from the LLM (Phase~6).
+\end{itemize}
+\end{forkbox}
+
+\begin{bugbox}{Holes between strips}
+\textbf{Symptom:} 3 of 60 strip scenarios had \emph{no} safe action even with most-likely
+prediction, where every action should be safe.
+\textbf{Cause:} reach-semantic shrinks every lanelet region by 5\,cm (\code{buffer_polygon = -0.05}).
+On 3.5\,m lanes this is harmless; on 1\,m strips it leaves 10\,cm gaps between neighbours. The
+ego vehicle's reference point lay in such a gap, so no reach node satisfied any \code{InLanelet}.
+\textbf{Fix:} under \flag{use_strips} the shrink is 0 (lane maps unchanged); test
+\code{test_strip_regions_have_no_holes}. The Phase~3 strip-map numbers were corrected
+accordingly (63.3\,\% $\to$ 66.7\,\% not frozen).
+\end{bugbox}
+
+\section{Results}
+
+\code{tools/strip_eval.py}: all available (longitudinal, lateral) pairs on the 60
+held-out scenarios. Numbers below use the \emph{corrected} encoding of
+Chapter~\ref{ch:corrections}; the conclusions were the same before.
+
+\begin{center}\small
+\begin{tabular}{llllrr}
+\toprule
+Map & Lateral actions & Prediction & Not frozen & Safe / available pairs & Per pair \\ \midrule
+lanes & lane & most-likely & 100\,\% & 7.8 / 7.9 & 0.03\,s \\
+lanes & lane & per-type SPOT & 70.0\,\% & 4.2 / 7.9 & 0.03\,s \\
+strips 1\,m & lane & most-likely & 100\,\% & 9.0 / 9.0 & 0.04\,s \\
+strips 1\,m & \textbf{strip} & most-likely & 100\,\% & \textbf{15.2} / 15.6 & \\
+strips 1\,m & lane & per-type SPOT & 66.7\,\% & 4.5 / 9.0 & 0.05\,s \\
+strips 1\,m & \textbf{strip} & per-type SPOT & \textbf{70.0\,\%} & \textbf{7.6} / 15.6 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{More safe options, barely fewer frozen scenarios.} Under per-type SPOT the number
+        of safe pairs rises by about 70\,\% (4.5 $\to$ 7.6) and every strip action is used, but only
+        a few more scenarios get a safe pair.
+  \item \textbf{The remaining freezes are longitudinal}: no lateral choice helps; a vehicle behind
+        or beside can reach the ego vehicle under its p99 limits whatever it does. This is the
+        follower case Phase~5 handles by a rule.
+\end{itemize}
+
+\subsection*{Strip width (E6)}
+
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+Width & Strips (mean) & Not frozen, per-type & Safe pairs, per-type & Verifier build \\ \midrule
+0.7\,m & 17.8 & 66.7\,\% & 7.9 & 35.9\,s \\
+1.0\,m & 12.5 & 70.0\,\% & 7.6 & 3.3\,s \\
+1.5\,m & 8.3 & 68.3\,\% & 6.7 & 1.7\,s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The outcome hardly depends on the width in 0.7--1.5\,m; the build time does
+(reach-semantic's region intersections, $\times$11 from 1\,m to 0.7\,m). 1\,m stays the
+default. With most-likely prediction no scenario is frozen at any width.
+
+\textbf{Runtime}: well under a second per decision except the one-time verifier
+build on the strip map (3.3\,s at 1\,m), dominated by reach-semantic's semantic model.
+
+Tests: \code{test/india/test_strip_actions.py} (templates distinct, strip sets, shifts at the
+edge, gaps, verification of each action, no holes).

@@ -1,0 +1,123 @@
+\chapter{Code reference}
+\label{ch:code}
+
+\section{Changes to original files}
+
+The fork changed 21 files under \code{sandra/} (+2765 / $-$17 lines against
+\code{bb704f4}); most additions are new files in \code{sandra/india/}. Edits to original
+files are hooks behind flags:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+File & Change \\ \midrule
+\code{sandra/config.py} & new flags (Table in Chapter~\ref{ch:design}); reach-semantic root from the environment \\
+\code{sandra/actions.py} & \code{StripLateralAction} \\
+\code{sandra/verifier.py} & strip LTLf templates in \code{ActionLTL} \\
+\code{sandra/rules.py} & \code{IndianRule}, \code{INDIAN_RULE_INFO}, \code{relaxation_order} \\
+\code{sandra/decider.py} & parses strip actions; calls \code{verify_with_priority} under \flag{rule_priority} \\
+\code{sandra/llm.py} & passes \flag{ollama_think}; timeout from \flag{llm_timeout} \\
+\code{sandra/commonroad/reach.py} & strip actions and containment in \code{parse_action}; no region shrink on strips; per-type SPOT branch; Indian rules; follower clipping; \code{verify_with_priority} \\
+\code{sandra/commonroad/describer.py} & small hooks used by the strip describer \\
+\code{sandra/utility/road_network.py} & \code{StripGap}, \code{EgoStripNetwork} \\
+\code{sandra/labeler.py} & \code{StripTrajectoryLabeler} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{New modules}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Module & Content \\ \midrule
+\code{sandra/india/iitd.py} & IIT Delhi CSV $\to$ CommonRoad: \code{read_csv}, \code{ClassMap}, \code{split_pieces}, \code{estimate_axis}, \code{smooth_track}, \code{estimate_road}, \code{CarriagewayData} (scenario generation) \\
+\code{sandra/india/iitd_sites.yaml} & per site: CSV path, carriageway band, travel direction \\
+\code{sandra/india/road.py} & \code{StraightRoad}, \code{StripLayout}, \code{lane_count}: strip and lane lanelet networks \\
+\code{sandra/india/spot_limits.py} & SPOT update maps: original default, per-type from \code{limits.json}; rejected-update check \\
+\code{sandra/india/set_based.py} & per-type prediction helpers: classes from the side table, relevance filter, entry zones, phantoms \\
+\code{sandra/india/rules.py} & \RIN{} formalisation: targets, ghosts, clearance widening, speed cap, follower clipping (\code{IndiaRuleContext}) \\
+\code{sandra/india/predicates.py} & Python predicates \code{IndBehind_V}, \code{IndLeftOf_V}, \code{IndRightOf_V}, \code{IndSafeDistance_V} \\
+\code{sandra/india/describer.py} & \code{StripDescriber}, \code{LaneDescriber}, Indian rule prompt \\
+\code{sandra/india/monitor.py} & \code{RuleMonitor}: \RIN{1}--\RIN{5} robustness on executed traces \\
+\code{sandra/india/pipeline.py} & \code{build_pipeline}: describer, verifier and strip network for a converted scenario \\
+\code{data/calibration/class_map.yaml} & dataset class $\to$ CommonRoad type, SPOT class, everyday name, footprint \\
+\code{data/calibration/limits.json} & per-class limits at p95/p99/p99.5, clearance table \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Robustness definitions of the monitor}
+
+\code{RuleMonitor.robustness} returns, per step, in the road frame (positive = kept):
+\begin{itemize}
+  \item \RIN{1}: gap to the leader minus the safe distance (leader braking, ego braking 6\,m/s\textsuperscript{2}, reaction 0.4\,s);
+  \item \RIN{2}: lateral gap to the nearest road user beside minus its clearance $d(v, \text{type})$;
+  \item \RIN{3}: speed limit minus speed;
+  \item \RIN{4}: for a vehicle being passed, its $d_{\min}$ minus the ego's $d_{\max}$ (ego on its right);
+  \item \RIN{5}: ego $d_{\min}$ minus the start of the left portion; none while passing.
+\end{itemize}
+
+\section{Tools}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+Tool & Phase & Purpose \\ \midrule
+\code{golden_output.py} & 0 & record the deterministic part of a decision (regression test) \\
+\code{run_commonroad.py} & 0 & one decision on a CommonRoad scenario \\
+\code{run_highenv_batch.py} & 0 & resumable subsets of the highway-env grid \\
+\code{analyze_highenv.py} & 0 & Table IV metrics with the current crmonitor \\
+\code{convert_iitd.py} & 1 & IIT Delhi $\to$ scenarios (\code{--dt}, \code{--steps}, \code{--maps}, \code{--strip-width}, \code{--start}, \code{--stride}, \dots) \\
+\code{plot_iitd_sites.py} & 1 & site overview figure \\
+\code{feasibility_india.py} & 1 & original SanDRA on a converted scenario \\
+\code{calibrate_limits.py} & 2 & per-class limits $\to$ \code{limits.json} \\
+\code{coverage_test.py}, \code{plot_coverage.py} & 2 & SPOT coverage and its figure \\
+\code{setbased_eval.py} & 3 & set-based verification and ablations \\
+\code{strip_eval.py} & 4 & strip vs lane actions, widths (\code{--slice}, \code{--from-csv}) \\
+\code{containment_cost.py} & 4/5 & verification time of both strip encodings \\
+\code{calibrate_clearance.py} & 5 & $d(v, \text{type})$ $\to$ \code{limits.json} \\
+\code{rules_eval.py} & 5 & rules, follower responsibility, priority (\code{--strict-speed}) \\
+\code{label_eval.py} & 6 & strip labels and their verification \\
+\code{open_loop_eval.py} & 7 & Level 1, stages \code{prepare}/\code{llm}/\code{verify} \\
+\code{closed_loop_eval.py} & 7 & Level 2 (\code{--experiments}, \code{--settings}, \code{--workers}, \code{--steps}, \code{--max-runs}) \\
+\code{plot_reach_example.py} & 7 & reachable-set figure \\
+\code{experiments/india_open_loop_analysis.py} & 7 & open-loop table and figures \\
+\code{experiments/india_closed_loop_analysis.py} & 7 & closed-loop table, Wilcoxon tests, figures \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Every tool has \code{--help}. Tools that evaluate many scenarios run each one in a child process
+(the C++ backend can abort the process) and can be split and merged (\code{--from-csv}).
+
+\section{Tests}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Test file (\code{test/india/}) & What it checks \\ \midrule
+\code{test_regression_original.py} & golden output of original SanDRA unchanged (flags off) \\
+\code{test_converter.py} & synthetic CSV $\to$ valid scenario; alignment, classes, footprints, trimming \\
+\code{test_strip_map.py} & strip adjacency, lane map, occupied strips \\
+\code{test_calibration.py}, \code{test_spot_limits.py} & limits and SPOT update maps \\
+\code{test_coverage.py} & coverage measurement \\
+\code{test_set_based.py} & relevance filter, entry zones, phantoms, per-type integration \\
+\code{test_strip_actions.py} & strip templates, sets, shifts, gaps, verification, no holes \\
+\code{test_india_rules.py}, \code{test_clearance.py} & each rule decides where it should; priority; followers; ghosts \\
+\code{test_strip_describer.py} & strip prompt; lane describer with motorcycles \\
+\code{test_strip_labeler.py} & strip labels on synthetic trajectories \\
+\code{test_monitor.py} & robustness monitor; scenario cutting for the closed loop \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Outputs}
+
+\begin{itemize}
+  \item \code{docs/india/tables/phase<N>_*.md|csv|json}: committed result tables per phase.
+  \item \code{docs/india/figures/phase<N>_*.png}: committed figures.
+  \item \code{outputs/}, \code{results/}: raw run outputs (git-ignored), e.g.\
+        \code{results/phase7_open_loop/} (prompts, responses with prompt hashes, rows) and
+        \code{results/phase7_closed_loop/} (\code{steps/*.jsonl} per run, \code{runs.jsonl}).
+\end{itemize}

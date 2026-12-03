@@ -1,0 +1,177 @@
+\chapter{Phase 5: Indian rules, follower responsibility and rule priority (C3, C4)}
+\label{ch:phase5}
+
+\textbf{Goal.} Encode Indian traffic rules so the verifier can enforce them on a
+strip map, decide who is responsible for vehicles coming from behind, and add
+priority-ordered relaxation for when rules cannot all be kept.
+
+\section{Where the rules come from}
+
+The rules follow the Motor Vehicles (Driving) Regulations, 2017 (G.S.R.~634(E)).
+Only the Indian Kanoon copy of the text could be retrieved, and it is marked there
+as not verified (the ministry pages returned an empty JavaScript shell), so every
+clause in \code{INDIAN_RULE_INFO} is flagged \textbf{UNVERIFIED}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lXll}
+\toprule
+Rule & Meaning & Clause (unverified) & Class \\ \midrule
+\RIN{1} & safe distance to the vehicle ahead in your strips & 17(1), 17(3) & safety \\
+\RIN{2} & lateral clearance depending on speed and type & none (related 5(4), 14(1)); data & safety \\
+\RIN{3} & speed limit (50\,km/h assumed: no signed limits in the data) & 16(3), 16(5) & safety \\
+\RIN{4} & overtake only on the right & 14(2) + provisos & convenience \\
+\RIN{5} & keep left unless overtaking & 4(3), 4(4), 14(6) & convenience \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Rule targets and encodings}
+
+\textbf{Targets} (\code{select_targets} in \code{sandra/india/rules.py}): the
+\emph{leader} is the nearest vehicle in front overlapping the ego vehicle's strips;
+\emph{vehicles to pass} are moving vehicles ahead or beside, slower by at least
+0.5\,m/s, within 40\,m, at most 3 (nearest first); \emph{followers} are road users
+entirely behind.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Rule & Encoding (\code{IndiaRuleContext.formula} / \code{apply}) \\ \midrule
+\RIN{1} & \code{G (!IndBehind_V<i> | IndLeftOf_V<i> | IndRightOf_V<i> | IndSafeDistance_V<i>)}: whenever the ego is behind the leader and not beside it, it keeps a safe gap. The leader is assumed to brake at least as hard as the ego can (the calibrated p99 braking of cars, 3.1\,m/s\textsuperscript{2}, is far below an emergency stop and made the gap 0). \\
+\RIN{2} & Not a formula: every other road user's shape and prediction is widened laterally by its clearance $d(v_{\text{ego}}, \text{type})$; restored when the rule is dropped. \\
+\RIN{3} & Not a formula: the ego vehicle's \code{v_lon_max} is capped at the limit. Infeasibility is decided before reach, because reach-semantic aborts the process when the velocity bounds leave no state. \\
+\RIN{4} & \code{G ((!Beside_V<o> | IndRightOf_V<o>) & ...)} for each vehicle to pass. \\
+\RIN{5} & \code{G ((!InLanelet_r1 & !InLanelet_r2 & ...) | Beside_V<o> | ...)}: stay out of the strips entirely right of the left portion (left 50\,\% of the road, or the ego's right edge if further right), unless beside a vehicle being passed. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Under set-based prediction the targets enter the formulas as \emph{ghosts}:
+constant-velocity copies added before the semantic model is built (otherwise
+``beside'' would read the recorded future).
+
+\section{reach-semantic findings}
+
+Three problems in the dependency were found and worked around without changing it:
+
+\begin{bugbox}{Position predicates in a shifted frame}
+\textbf{Symptom:} a leader 4\,m ahead was not ``behind'' (the ego was not behind it).
+\textbf{Cause} (found by bisecting the leader position at which \code{Behind_V} flips): the C++
+position predicates (\code{Behind_V}, \code{InFrontOf_V}, \code{LeftOf_V}, \code{RightOf_V},
+\code{SafeDistance_V}) read obstacles from the scenario XML, not from memory, and convert them in a
+frame whose longitudinal origin differs from the reach nodes' by the 15\,m extension of the
+reference path. \textbf{Fix:} Python replacements \code{IndBehind_V}, \code{IndLeftOf_V},
+\code{IndRightOf_V}, \code{IndSafeDistance_V} (\code{sandra/india/predicates.py}) registered at run
+time; they use the semantic model's predictions in the reach nodes' frame.
+\end{bugbox}
+
+\begin{bugbox}{SafeDistance with the wrong braking}
+The C++ \code{SafeDistance_V} takes the ego vehicle's deceleration from the current
+\code{a_lon_min}, which SanDRA's actions set to $-0.2$ (KEEP) or $+0.2$ (ACCELERATE); the required
+gap becomes $v^2/0.4$, 250\,m at 10\,m/s. The Indian predicate uses explicit braking values.
+\textbf{This probably also affects original SanDRA's \RG{1}}; not changed and not re-checked.
+\end{bugbox}
+
+\begin{bugbox}{The C++ backend terminates the process}
+When the velocity bounds leave no state (e.g.\ accelerate with a speed cap just above $v_0$), or
+when the collision checker cannot buffer a degenerate polygon, reach-semantic aborts the whole
+Python process instead of raising an exception. SanDRA now checks \RIN{3} feasibility before
+calling reach; evaluation tools run each scenario in a child process.
+\end{bugbox}
+
+\section{Lateral clearance d(v, type)}
+
+\code{tools/calibrate_clearance.py}: at every 0.5\,s of the training split, for each car
+(the ego class) the nearest left/right neighbour with longitudinal overlap; 422969 gaps.
+17\,\% of the car pairs have \emph{overlapping} boxes (axis-aligned, class-default
+footprints) and are dropped. The 5th percentile per speed bin and type:
+
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Neighbour & 0--3\,m/s & 3--6 & 6--9 & 9--12 & $\ge$12 \\ \midrule
+Car & 0.11 & 0.14 & 0.32 & 0.31 & 0.33 \\
+M2W & 0.04 & 0.06 & 0.19 & 0.28 & 0.49 \\
+M3W & 0.11 & 0.15 & 0.30 & 0.42 & 0.62 \\
+Bus & 0.39 & 0.54 & 0.47 & 0.97 & 0.70 \\
+LCV / HCV & \multicolumn{5}{c}{0.05--0.23} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Drivers keep 4--40\,cm at low speed and more as speed rises; buses get the widest
+berth. Bicycle and pedestrian cells are thin and use pooled values. Stored in
+\code{limits.json}.
+
+\section{Follower responsibility}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.9cm,y=0.55cm]
+  \fill[gray!8] (0,0) rectangle (14,8); \draw[very thick] (0,0)--(14,0); \draw[very thick] (0,8)--(14,8);
+  \fill[sandrablue!12] (0,3) rectangle (14,6);
+  \node[font=\scriptsize,sandrablue] at (12.3,5.5) {ego's strips};
+  \filldraw[fill=sandraorange!70] (1,4) rectangle (2.4,5); \node[font=\tiny] at (1.7,4.5) {M2W};
+  \draw[sandrared,thick,fill=sandrared!15,opacity=0.7] (2.5,1.5) -- (9,1.5) -- (9,7.3) -- (2.5,7.3) -- cycle;
+  \fill[pattern=north east lines,pattern color=sandragreen] (2.5,3) rectangle (9,6);
+  \filldraw[fill=sandrablue!80,draw=black] (6,3.4) rectangle (8.3,5.6); \node[white,font=\scriptsize] at (7.15,4.5) {ego};
+  \node[font=\scriptsize,sandrared,align=left] at (4.8,7.7) {follower's SPOT occupancy};
+  \node[font=\scriptsize,sandragreen!60!black,align=center,fill=white,inner sep=1pt] at (4.1,2.3) {cut out of the\\ego's strips};
+\end{tikzpicture}
+\caption{With \flag{follower_responsible}, the occupancy of road users fully behind the ego
+vehicle (and of entry phantoms) is removed inside the band of the ego vehicle's current strips:
+they must not drive into it there. Changing strips into their occupancy stays unsafe.}
+\end{figure}
+
+\begin{bugbox}{Slivers crash the collision checker}
+The first full run of \code{tools/rules_eval.py} died at scenario 17 of 60 with
+\code{std::logic_error: <CollisionChecker> Buffering polygon failed}, only with follower
+responsibility. Cutting a follower's occupancy by the band left parts about 1\,$\mu$m wide (area
+$\sim$10\textsuperscript{-5}\,m\textsuperscript{2}, above the old filter of 10\textsuperscript{-6}).
+\textbf{Fix} (commit \code{5a8f1d8}): a 1\,mm opening of every clipped part removes them; polygons
+nested in geometry collections, dropped before, are kept. The evaluation runs each scenario in a
+child process since.
+\end{bugbox}
+
+\section{Rule priority relaxation (C4)}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.6cm]
+  \node[block] (a) {active rules $\leftarrow$ \RIN{1}--\RIN{5}};
+  \node[block,below=of a] (b) {verify all $k$ candidates with the active rules};
+  \node[decision,below=of b] (c) {any safe?};
+  \node[block,right=1.5cm of c] (d) {execute first safe candidate;\\log dropped rules};
+  \node[decision,below=of c] (e) {rules left?};
+  \node[block,left=1.4cm of e] (f) {drop next rule:\\\RIN{5}, \RIN{4}, \RIN{3}, \RIN{2}, \RIN{1}};
+  \node[block,below=of e,fill=bugbg,draw=sandraorange] (g) {fail-safe\\(collision freedom is never dropped)};
+  \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--node[above,font=\footnotesize]{yes}(d);
+  \draw[arr] (c)--node[right,font=\footnotesize]{no}(e); \draw[arr] (e)--node[above,font=\footnotesize]{yes}(f);
+  \draw[arr] (f) |- (b); \draw[arr] (e)--node[right,font=\footnotesize]{no}(g);
+\end{tikzpicture}
+\caption{\ccode{ReachVerifier.verify_with_priority} (flag \flag{rule_priority}).
+The order is \ccode{relaxation_order} in \ccode{sandra/rules.py}: convenience first, then safety, each in
+reverse priority.}
+\end{figure}
+
+\section{Results (first evaluation)}
+
+\code{tools/rules_eval.py}, 60 held-out scenarios, all available pairs. These numbers
+were later re-run with the corrected strip encoding and the \RIN{3} variant
+(Chapter~\ref{ch:corrections}); the first evaluation found:
+
+\begin{itemize}
+  \item \textbf{Follower responsibility halves the frozen scenarios} under per-type SPOT
+        (31.7\,\% $\to$ 16.7\,\%; mean safe pairs 8.2 $\to$ 11.2).
+  \item \textbf{\RIN{3} dominated for a trivial reason}: 15\,\% of the scenarios start above
+        50\,km/h; under most-likely prediction its 9 freezes were exactly these 9 scenarios, because
+        \code{G(v <= limit)} is false at the first step whatever the ego does. Priority then
+        uselessly dropped \RIN{5} and \RIN{4} first. This led to the \RIN{3} variant.
+  \item Convenience rules almost never decide alone; \RIN{1} and \RIN{2} cost 7--9\,\% and 1--5\,\%
+        of the safe pairs. Runtime unchanged (0.02--0.06\,s per verification).
+\end{itemize}
+
+Tests: \code{test/india/test_india_rules.py} (rule table and order, defaults,
+clearance lookup, one synthetic scenario per rule where the rule decides, priority
+relaxation including a collision that stays unsafe, follower responsibility, ghosts) and
+\code{test/india/test_clearance.py}.

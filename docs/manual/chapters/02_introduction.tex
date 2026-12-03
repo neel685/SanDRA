@@ -1,0 +1,120 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{The problem in one page}
+
+An automated vehicle must decide, several times per second, what to do next:
+speed up, keep its speed, slow down, change lane, and so on. Large language
+models (LLMs) such as GPT-4o or Qwen are attractive for this \emph{tactical}
+decision making: they can read a description of the traffic scene in plain
+language, reason about it, take instructions (``drive cautiously'') and explain
+their choice. But an LLM can be wrong, and on the road a wrong decision can be
+fatal. Nothing in the LLM itself guarantees safety or that traffic rules are
+kept.
+
+\textbf{SanDRA} (Lin, Illing and Althoff, TUM, 2026) solves this by never
+trusting the LLM blindly. The LLM only \emph{ranks} a small set of candidate
+actions. Each candidate is translated into a precise mathematical
+specification (a temporal-logic formula), and a \emph{reachability analysis}
+computes whether the vehicle can carry out that action without any possible
+collision and while keeping the traffic rules, over the next seconds, given
+everything the other vehicles could do. The first candidate that passes this
+check is executed. If none passes, a pre-defined fail-safe manoeuvre is used.
+Safety therefore comes from the verifier, and the LLM contributes judgement
+and flexibility.
+
+SanDRA, like almost all automated-driving research, assumes \textbf{lanes}:
+its actions are ``follow the lane'', ``change to the left lane'' and ``change
+to the right lane''; its rule ``keep a safe distance to the vehicle ahead''
+looks for the vehicle ahead \emph{in the same lane}; its scene description
+talks about lanes; its prediction of other vehicles assumes they follow their
+lanes. It was developed and tested on German highways (the highway-env
+simulator and the MONA and highD drone datasets).
+
+\textbf{Indian urban traffic is lane-less.} Lane markings, where they exist,
+are not followed. Two-wheelers (motorcycles and scooters, the most common
+vehicles) filter between cars, auto-rickshaws drift across the road, buses and
+trucks take whatever space they need, and vehicles drive side by side at small
+lateral gaps. In such traffic the assumptions of SanDRA fail in two opposite
+ways:
+
+\begin{itemize}
+  \item If the verifier assumes lane discipline, its safety guarantee is
+        void, because real vehicles do not keep to lanes.
+  \item If the verifier assumes nothing (every vehicle may go anywhere its
+        physics allows), the predicted occupancy of the other vehicles covers
+        the whole road within a second, every action is ``unsafe'', and the
+        vehicle \emph{freezes}: it always falls back to braking.
+\end{itemize}
+
+This project extends SanDRA so that it keeps its safety argument \emph{and}
+stays useful on lane-less roads, and evaluates the result on real drone
+recordings of Delhi and Noida traffic.
+
+\section{What this project contributes}
+
+The extension has six parts, called C1--C6 throughout (details in
+Chapter~\ref{ch:design}):
+
+\begin{description}[leftmargin=1cm]
+  \item[C1] \textbf{Virtual strips instead of lanes.} The road is cut into narrow
+     (1\,m) longitudinal strips. A vehicle occupies a set of adjacent strips; new
+     lateral actions keep, shift or move that set (KEEP\_STRIPS,
+     SHIFT\_LEFT/RIGHT\_$k$, ENTER\_GAP).
+  \item[C2] \textbf{Vehicle-type-aware, data-calibrated set-based prediction.}
+     Instead of one generous limit for all vehicles, each class (two-wheeler,
+     auto, car, light/heavy truck, bus, \dots) gets speed and acceleration
+     limits measured from the data, and the resulting predictions are checked
+     to cover what vehicles really did.
+  \item[C3] \textbf{Indian traffic rules in temporal logic} (\RIN{1}--\RIN{5}),
+     based on the Motor Vehicles (Driving) Regulations, 2017, with strip-aware
+     meanings of ``ahead'' and ``beside''.
+  \item[C4] \textbf{Priority-ordered rule enforcement.} When no action keeps all
+     rules, rules are dropped one by one, least important first, and
+     collision freedom is never dropped.
+  \item[C5] \textbf{Strip- and type-aware scene descriptions} for the LLM, and
+     labels of what the human drivers actually did, in strip terms.
+  \item[C6] \textbf{Lane-less CommonRoad scenarios} converted from the IIT Delhi
+     drone dataset, and the converter.
+\end{description}
+
+Every change is behind a configuration flag whose default reproduces the
+original SanDRA exactly; a regression test checks this.
+
+\section{Main findings}
+
+The full results are in Chapters~\ref{ch:phase0}--\ref{ch:phase7}. In short:
+
+\begin{itemize}
+  \item The original SanDRA was reproduced on its own benchmark with a free
+        local model (qwen3:8b instead of GPT-4o): safety and rule compliance
+        match the paper; the local model drives more cautiously.
+  \item On Indian data, the original set-based prediction leaves SanDRA
+        without any safe action on the strip map in both scenarios of the first
+        check and in 57\,\% of 60 scenarios later. The calibrated per-type prediction
+        covers 99.7\,\% of real vehicle footprints with one third of the
+        predicted area, once one SPOT assumption (M3) that lane-less traffic
+        violates is switched off.
+  \item Strip actions roughly double the number of safe options compared with
+        lane actions; making followers responsible for not hitting the ego
+        vehicle (as Indian practice and law expect) halves the frozen scenarios.
+  \item With rule priority, every one of 300 open-loop scenarios has a safe
+        action among the LLM's top three; strict rules lose 18\,pp. Without
+        verification, the LLM's first choice would collide in 3\,\% of the
+        scenarios and break a rule in another 22\,\%.
+  \item In 78 closed-loop runs (2340 decisions) there was no collision where
+        the ego vehicle was at fault. The original SanDRA was most often in its
+        fail-safe (36\,\% of the steps, 49\,\% in congestion), but the difference
+        to the extension is not statistically significant with 15 runs each.
+\end{itemize}
+
+\section{Scope and honesty}
+
+This is a research prototype. Several limits recur through the manual:
+the safety guarantee holds only within the modelled limits of the other road
+users; the data has straight midblock road sections only (no intersections);
+the traffic-rule clauses could only be checked against an unverified copy of
+the regulation; the closed loop is non-reactive (recorded vehicles do not
+react to the ego vehicle); all LLM results come from one small local model;
+and the evaluation ran at a reduced scale agreed in advance. Chapter~\ref{ch:future}
+lists what would be needed for full coverage.

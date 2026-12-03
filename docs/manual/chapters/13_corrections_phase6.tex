@@ -1,0 +1,180 @@
+\chapter{Corrections and Phase 6: describer and labeler (C5)}
+\label{ch:corrections}
+
+Phase~6 started with defining labels for the recorded trajectories. Doing that
+carefully exposed a bug in the Phase~4 strip formulas, and the Phase~5 results
+had shown a flaw in the strict speed rule. Both were fixed first and Phases~4 and
+5 were re-run.
+
+\section{The strip containment bug}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.72cm,y=0.45cm]
+  \foreach \X/\title in {0/{Phase 4: ``touches the set''},10/{Corrected: ``within the set''}} {
+    \begin{scope}[xshift=\X cm]
+    \fill[gray!8] (0,0) rectangle (8,8);
+    \foreach \i in {0,...,8} \draw[gray!45] (0,\i)--(8,\i);
+    \foreach \i in {1,...,8} \node[font=\tiny,gray] at (-0.3,\i-0.5) {\i};
+    \fill[sandragreen!25] (0,4) rectangle (8,7);
+    \node[font=\scriptsize,above] at (4,8.1) {\title};
+    \filldraw[fill=sandrablue!70] (2,2.2) rectangle (4.6,4.8);
+    \node[white,font=\tiny] at (3.3,3.5) {ego};
+    \end{scope}
+  }
+  \node[font=\scriptsize,sandragreen!50!black,align=left] at (4,-1.2) {SHIFT\_LEFT\_2 target strips 5--7.\\Ego touches 3--5: formula \textbf{holds}\\without moving.};
+  \node[font=\scriptsize,sandrared,align=left] at (14.2,-1.2) {Same position: strips 3, 4 are\\outside the set: \code{!InLanelet_3} fails.\\The ego must really move.};
+\end{tikzpicture}
+\caption{In reach-semantic, \ccode{InLanelet_i} means ``the footprint touches strip $i$''. A disjunction
+over the target set therefore holds as soon as one target strip is touched.}
+\end{figure}
+
+\begin{bugbox}{Shifts that hold without moving}
+\textbf{Found by} an empirical probe on a synthetic 8-strip road: \code{G(InLanelet_3)} verified for an
+ego vehicle whose reference point was in strip 4, and SHIFT\_LEFT\_2 and KEEP\_STRIPS verified
+together. \textbf{Cause}: a shift by $k \le (\text{occupied strips} - 1)$ overlaps the current set,
+so the disjunction already holds. \textbf{Fix} (commit \code{ca6bfbe}, flag
+\flag{strip_containment}, default on): the formula also forbids every strip outside the set
+(\code{!InLanelet_j}), the same device as \RIN{5}; ENTER\_GAP uses all the gap's strips; a shift
+clipped at the road edge to less than the ego width is not offered. False restores the Phase~4
+encoding.
+\end{bugbox}
+
+\textbf{Re-run of Phase 4} (corrected numbers are those in Chapter~\ref{ch:phase4}):
+
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+Width & Prediction & Not frozen, Phase 4 $\to$ corrected & Safe pairs, Phase 4 $\to$ corrected \\ \midrule
+1.0\,m & most-likely & 100 $\to$ 100\,\% & 15.5 $\to$ 15.2 \\
+1.0\,m & per-type & 68.3 $\to$ 70.0\,\% & 8.2 $\to$ 7.6 \\
+1.5\,m & per-type & 68.3 $\to$ 68.3\,\% & 7.6 $\to$ 6.7 \\
+0.7\,m & per-type & 68.3 $\to$ 66.7\,\% & 8.6 $\to$ 7.9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Cost}: \code{tools/containment_cost.py} alternates both encodings in one process;
+verification takes 1.9$\times$ as long on 1\,m strips (0.26 vs 0.13\,s per pair) and 2.2$\times$
+on 0.7\,m strips: each strip outside the set is one more atom on which reach-semantic splits
+the reachable set. With $k = 3$ pairs per decision this stays around a second.
+
+\section{The \texorpdfstring{\RIN{3}}{R\_IN3} deceleration variant}
+
+Under strict \RIN{3} an ego vehicle above 50\,km/h at $t = 0$ violates the rule whatever it
+does. With \flag{india_speed_decelerate} (default on), such a vehicle keeps \RIN{3} by
+decelerating (largest acceleration below 0); KEEP and ACCELERATE still violate it. The
+speed cap is then the initial speed, so the C++ backend keeps a non-empty velocity range.
+
+\textbf{Re-run of Phase 5} (\code{tables/phase5_rules_eval.md}):
+
+\begin{center}\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule
+Setting & All rules kept, strict \RIN{3} & decelerate variant & Frozen without rules \\ \midrule
+most-likely & 81.7\,\% & \textbf{95.0\,\%} & 0\,\% \\
+per-type SPOT & 51.7\,\% & \textbf{60.0\,\%} & 30.0\,\% \\
+per-type + follower responsible & 65.0\,\% & \textbf{76.7\,\%} & 16.7\,\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+
+Safe pairs removed by each rule (decelerate variant; most-likely / per-type / per-type + follower):
+\RIN{1} 11.2 / 10.5 / 9.5\,\%, \RIN{2} 0.9 / 5.3 / 6.7\,\%, \RIN{3} 13.9 / 12.1 / 11.7\,\%,
+\RIN{4} 4.9 / 1.1 / 0.7\,\%, \RIN{5} 9.1 / 15.8 / 12.7\,\%, all five 34.2 / 34.2 / 33.0\,\%.
+
+Rule priority (share of scenarios in which a rule had to be dropped, cumulative):
+
+\begin{center}\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Setting & All kept & \RIN{5} & \RIN{4} & \RIN{3} & \RIN{2} & \RIN{1} & Frozen w/o rules \\ \midrule
+most-likely & 95.0 & 5.0 & 5.0 & 1.7 & 1.7 & 1.7 & 0 \\
+per-type & 60.0 & 10.0 & 10.0 & 8.3 & 6.7 & 1.7 & 30.0 \\
+per-type + follower & 76.7 & 6.7 & 6.7 & 5.0 & 3.3 & 0 & 16.7 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \RIN{3} no longer freezes scenarios under most-likely prediction (15\,\% $\to$ 0\,\%).
+  \item \RIN{5} matters more than in the first evaluation: with the corrected encoding a right
+        shift really moves right, into the strips keep-left forbids.
+  \item Follower responsibility still halves the frozen scenarios (30.0\,\% $\to$ 16.7\,\%).
+\end{itemize}
+
+\begin{bugbox}{Five re-runs in parallel were too slow}
+The 0.7\,m strips and the rule evaluation process one scenario at a time; after 15\,min about 3\,h
+were left. They were split by site groups (DEL2+3, DEL4+5, NDA1+2) and merged with a new
+\code{--from-csv} option; merging the earlier Phase~5 CSV reproduced its table exactly. A
+\code{pkill -f} pattern used to stop a waiter matched the waiting shell itself and killed it (the
+runs were unaffected).
+\end{bugbox}
+
+\section{The strip describer}
+
+\begin{forkbox}[\code{StripDescriber}, flag \flag{describer_mode} = ``strip'']
+Road users are named by everyday type from the class map and placed by strips relative to the ego
+vehicle, for example:
+
+\smallskip
+\noindent\emph{``Two-wheeler 1001: in strips 7--8, 2 strips to your left, 9.2\,m ahead, closing at 2.1\,m/s.''}
+\smallskip
+
+The ego description gives its strips, the space left and right and the free gaps; each strip action
+is explained with its strips (``shift\_left\_1: move 1 strip to the left, into strips 4--6''). The
+output schema (top-$k$ ranked pairs, chain of thought) is unchanged. With \flag{rule_set} =
+``india'' the rule prompt lists \RIN{1}--\RIN{5} with the speed limit and the calibrated clearances
+at the ego vehicle's speed.
+\end{forkbox}
+
+\begin{bugbox}{The base describer on converted scenarios}
+The first render on a DEL3 scenario described 42 road users, 16 of which only enter later (the base
+class takes every obstacle's initial state as present at step 0, true for MONA but not for converted
+scenarios), and CriMe's lane-based time-to-collision was ``inf'' for everyone. The strip describer
+lists present road users only (nearest 15) with a TTC along the road for road users sharing a strip.
+\end{bugbox}
+
+\begin{bugbox}{The decider rejects strip actions}
+\code{LateralAction(value)} raised on ``keep\_strips'' and ended the run. The decider now also parses
+\code{StripLateralAction} values when \flag{use_strips} is on (commit \code{5772a8b}).
+\end{bugbox}
+
+\section{The labeler}
+
+\code{StripTrajectoryLabeler} (\code{sandra/labeler.py}) evaluates the strip formulas on the
+recorded ego footprints over the verification horizon, with the containment meaning;
+\code{FG} on a finite trace is the last state. Several actions can hold at once (a small move
+within the occupied strips is KEEP\_STRIPS); the label is KEEP\_STRIPS, then the smallest shift,
+then ENTER\_GAP, and all satisfied actions are kept. The longitudinal label uses
+\code{TrajectoryLabeler}'s rule over the same horizon (without writing accelerations into the
+states, which the original does).
+
+\code{tools/label_eval.py}, 60 held-out scenarios:
+
+\begin{center}\small
+\begin{tabular}{llrrr}
+\toprule
+Setting & Horizon & No strip label & Label verifies & Label unsafe \\ \midrule
+most-likely, no rules & 3\,s & 5.0\,\% & \textbf{95.0\,\%} & 0\,\% \\
+most-likely, \RIN{1}--\RIN{5} & 3\,s & 5.0\,\% & 71.7\,\% & 23.3\,\% \\
+per-type SPOT + follower & 1.6\,s & 13.3\,\% & 60.0\,\% & 26.7\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Lateral labels over 3\,s: KEEP\_STRIPS 61.7\,\%, SHIFT\_RIGHT\_1 20.0\,\%, SHIFT\_LEFT\_1 11.7\,\%,
+SHIFT\_LEFT\_2 1.7\,\%; longitudinal: keep 50\,\%, accelerate 30\,\%, decelerate 20\,\%.
+
+\begin{itemize}
+  \item \textbf{The verifier accepts what humans did} under most-likely prediction: no labelled
+        action is unsafe, which supports the labels and the strip encoding together.
+  \item \textbf{About a quarter of human actions break an Indian rule} as formalised (mostly keep-left
+        or speed), so a rule-compliant LLM cannot match the label there.
+  \item \textbf{Per-type SPOT rejects 27\,\% of human actions}: the conservatism is visible.
+\end{itemize}
+
+\textbf{End-to-end check} with qwen3:8b on 3 scenarios: 12--15\,s per call, every ranked pair a valid
+strip action and verified safe; the recorded action was in the top 3 in 2 of 3.

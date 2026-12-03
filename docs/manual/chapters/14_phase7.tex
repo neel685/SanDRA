@@ -1,0 +1,333 @@
+\chapter{Phase 7: evaluation}
+\label{ch:phase7}
+
+\textbf{Goal.} Measure the whole system with the LLM in the loop, in open loop
+(Level~1) and in a non-reactive closed loop (Level~2), compare it with original
+SanDRA (E0), an unverified LLM (B1) and random rankings (B2), and test the
+hypotheses H1--H5 (Section~\ref{sec:eval-design}). Everything used the local
+qwen3:8b (reasoning off, model-default temperature, 90\,s timeout); no paid LLM was used.
+Every response is logged with the model and a hash of the prompt.
+
+\section{Scale}
+
+A minimal design was agreed before the run, instead of the plan's 800
+open-loop scenarios and 10 egos $\times$ 3 repetitions per setting:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Part & Scale \\ \midrule
+Open loop: E0, E1, E4, E5, B1, B2 & 300 held-out scenarios (50 per site), $\Delta t$ = 0.04\,s, $h$ = 25, $k$ = 3 \\
+Prompt ablations & the first 100 of them (sites interleaved) \\
+LLM variance & the first 50, strip prompt, 3 queries each \\
+Closed loop: E0, E3, E5, B1, B2 & 3 settings $\times$ 5 egos $\times$ 1 run = 15 runs each, $\Delta t$ = 0.2\,s, 30 decisions \\
+Closed loop: E4 (for H4) & 5 runs in S3 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Settings: S1 = DEL4 (3 egos) + DEL5 (2); S2 = DEL2 (2) + NDA1 (2) + NDA2 (1); S3 = DEL3 (5).
+Egos are held-out scenarios (after the calibration split), evenly spaced in time. E1, E2
+and E6 are not run in closed loop; their effects were measured without the LLM in
+Phases~3--5.
+
+\begin{keyidea}[A caveat on S3]
+S3 = DEL3 follows the plan's settings table, which called DEL3 ``congested''. Phase~1 measured
+DEL2 as the slower site (mean 14\,km/h against 32\,km/h for DEL3), although DEL3 is the second
+densest (median 51 road users against 106 for DEL2 and 15--20 elsewhere). The plan's site choice
+was kept in Phase~7, and the results call S3 ``congested'' after the plan. Read ``S3'' as
+``DEL3, dense'' rather than as the slowest site.
+\end{keyidea}
+
+\section{Open-loop protocol and runner}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.5cm and 0.8cm]
+  \node[newblock,text width=3.3cm] (p) {\textbf{prepare}\\\footnotesize prompts (lane, strip, ablation variants), strip/lane labels, scenario list\\\code{prompts.jsonl}, \code{labels.jsonl}};
+  \node[newblock,right=of p,text width=3.3cm] (l) {\textbf{llm}\\\footnotesize worker processes query Ollama; resumable\\\code{responses_<w>.jsonl}};
+  \node[newblock,right=of l,text width=3.3cm] (v) {\textbf{verify}\\\footnotesize each scenario in a spawned child; all experiments on one ranking\\\code{open_loop_rows.jsonl} $\to$ CSV};
+  \draw[arr] (p)--(l); \draw[arr] (l)--(v);
+  \node[note] at ($(l.south)+(0,-1.3)$) {GPU (LLM) and CPU (verification) work at the same time};
+\end{tikzpicture}
+\caption{\ccode{tools/open_loop_eval.py}: three resumable stages.}
+\end{figure}
+
+One decision per scenario, as the paper's \code{batch_labelling}. \SafeK{k} verifies the
+LLM's top-$k$ pairs with the other road users' \emph{recorded} trajectories as most-likely
+prediction; Top-$k$ (Match@$k$) compares them with the trajectory label (E0:
+\code{TrajectoryLabeler} on the lane map; strip experiments: \code{StripTrajectoryLabeler}).
+Safe@3+FS also counts the fail-safe (decelerate, keep\_strips/follow\_lane) verified without
+rules. E1 = no rules, E4 = \RIN{1}--\RIN{5} strictly, E5 = priority relaxation, all on the
+\emph{same} strip ranking; B1 = the top-1 of that ranking without verification (it
+``collides'' if the top-1 is unsafe without rules); B2 = three distinct random available
+pairs, verified as E5. Two Ollama workers in parallel gave 7.5\,s per query instead of 13\,s.
+
+\section{Closed-loop protocol and runner}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+  \node[newblock,text width=3.2cm] (cut) at (0,0) {\textbf{cut} the scenario at step $t$: others' recorded future, ego's simulated state as initial state};
+  \node[block,text width=3.2cm] (pipe) at (4.6,0) {unchanged SanDRA pipeline: describer, LLM (5 past actions), verifier};
+  \node[block,text width=3.2cm] (plan) at (9.2,0) {reactive planner in the verified action's driving corridor};
+  \node[block,text width=3.2cm,fill=bugbg,draw=sandraorange] (fs) at (4.6,-2.8) {fail-safe: corridor of (decelerate, keep), else emergency stop at 6\,m/s\textsuperscript{2} along the road};
+  \node[block,text width=3.2cm] (move) at (9.2,-2.8) {move the ego one step (0.2\,s)};
+  \node[decision,text width=1.5cm] (coll) at (9.2,-5.0) {collision?};
+  \node[block,text width=2.4cm,fill=bugbg,draw=sandraorange] (end) at (13.0,-5.0) {at fault (ahead or beside): end run};
+  \draw[arr] (cut)--(pipe); \draw[arr] (pipe)--node[above]{verified}(plan); \draw[arr] (plan)--(move);
+  \draw[arr,dashed] (pipe)--node[right]{nothing verified}(fs); \draw[arr] (fs)--(move); \draw[arr] (move)--(coll);
+  \draw[arr] (coll)--node[above]{yes}(end);
+  \draw[arr] (coll.west) -| node[pos=0.3,below]{no, or rear hit (follower removed): step $t{+}1$} (cut.south);
+\end{tikzpicture}
+\caption{\ccode{tools/closed_loop_eval.py}: one step of a non-reactive closed-loop run (30 steps).
+A collision ahead or beside (at fault) ends the run; a rear hit is logged, the follower is removed,
+and the run continues.}
+\end{figure}
+
+Set-based experiments use $h = 8$. E3--E5, B1 and B2 use per-type SPOT with follower
+responsibility (the Phase~5 configuration); E4/E5/B1/B2 use the Indian rules, E5/B1/B2 rule
+priority, B1 no verification, B2 random rankings. E0 is original SanDRA (lane map, lane
+actions, default SPOT). Collisions are checked with the drivability checker at every step;
+\RIN{1}--\RIN{5} robustness is monitored on the executed trace by \code{sandra/india/monitor.py}
+(for every experiment, E0 included, because the road is Indian whatever the baseline's rules).
+
+\section{Problems found while building the closed loop}
+
+All were fixed in the runner; SanDRA itself is unchanged.
+
+\begin{bugbox}{The original describer raises on motorcycles}
+Two-wheelers are the most common class, and \code{CommonRoadDescriber} has no wording for
+\code{MOTORCYCLE}. \textbf{Fix}: \code{LaneDescriber} (subclass in \code{sandra/india/describer.py})
+adds it; used for E0's prompt (commit \code{c457058}).
+\end{bugbox}
+
+\begin{bugbox}{The planner rejects every trajectory under SPOT}
+The reactive planner's own collision check rejected every sample inside the corridor, because
+set-based occupancies are large. The corridor already keeps clear of them, so the planner now plans
+on a copy of the scenario without road users.
+\end{bugbox}
+
+\begin{bugbox}{Pickling errors in the planner}
+The planner's worker processes cannot pickle the reach nodes of the corridor. \textbf{Fix}:
+\code{debug.multiproc = False}.
+\end{bugbox}
+
+\begin{bugbox}{IndexError in the standstill look-ahead}
+The planner looks 10 steps ahead for standstill, more than $h = 8$. \textbf{Fix}: capped at $h$.
+\end{bugbox}
+
+\begin{bugbox}{The ego vehicle drove backwards}
+\textbf{Symptom}: the travelled distance decreased. \textbf{Cause}: the planner's states refer to the
+rear axle, 1.42\,m behind the centre that CommonRoad uses. \textbf{Fix}:
+\code{shift_positions_to_center(wb_rear_axle)}.
+\end{bugbox}
+
+\begin{bugbox}{Emergency stop left the road}
+Braking along the current heading drove off the road in 2 of 14 runs (route-planner errors followed).
+\textbf{Fix} (\code{8365cf2}): brake along the road, lateral offset clamped. Runs restarted.
+\end{bugbox}
+
+\begin{bugbox}{Every run ended in a rear-end collision}
+The first try ended every run at the first collision; all 13 collisions of its first 18 runs were
+recorded followers driving into the braking ego vehicle: they replay their recordings and cannot react.
+\textbf{Fix}: the at-fault convention of non-reactive benchmarks (e.g.\ nuPlan): rear hits are counted,
+the follower leaves the replay, and only collisions ahead or beside end a run. All runs restarted
+(the first try is archived, not reported).
+\end{bugbox}
+
+\begin{bugbox}{E0 never verified anything}
+\label{sec:p7-e0rules}
+\textbf{Symptom}: E0 at 100\,\% fail-safe, which looked exactly like the expected H1 result.
+\textbf{Cause}: under set-based prediction with rules, original \code{parse_traffic_rule} builds \RG{1}
+on obstacle \code{85748}, the phantom vehicle of converted highway-env scenarios; on any other
+scenario the lookup fails and every verification raised. \textbf{Fix} (\code{fce171d}): E0 runs with
+the original default \flag{use_rules_in_reach} = False; 8 E0 runs were redone. \textbf{Lesson}: a
+result that confirms the hypothesis too perfectly deserves a look at the logs.
+\end{bugbox}
+
+\begin{bugbox}{Open-loop CSV columns shifted}
+Appending result frames without a header misaligned columns when a pass verified only repetitions.
+\textbf{Fix} (\code{8f3b0bc}): rows are JSON lines, the CSV is written once at the end; all 300
+scenarios were verified again.
+\end{bugbox}
+
+\begin{bugbox}{``A polygon requires at least 3 vertices''}
+About 29\,\% of reach computations printed this. Checked at $v_0$ = 0, 0.05, 0.3, 1, 3\,m/s: it is
+reach-semantic's way of reporting an \emph{empty} set for DECELERATE near standstill
+(\code{G(a < -0.2)} cannot hold when speed cannot fall below 0). Counted as unsafe, which is correct;
+near standstill the fail-safe is the emergency stop.
+\end{bugbox}
+
+\begin{bugbox}{Two E3 runs abort}
+Two E3 runs aborted at step 21, on both attempts, with reach-semantic's ``Buffering polygon failed''
+after the SPOT prediction. It did not reproduce with the recorded ego state, so it depends on the
+simulated pose. Both were collision-free for 21 steps; they are reported as aborted and left out.
+\end{bugbox}
+
+\textbf{Memory.} Ollama's server holds 8.4\,GB of the 11.8\,GB; each run process about
+300\,MB. At most 4--5 run processes were kept beside Ollama; one idle waiting shell was stopped
+under memory pressure; no run was affected.
+
+\section{Level 1 results: open loop}
+
+300 held-out scenarios, 0 errors, 95\,\% Wilson intervals in brackets.
+
+\begin{center}\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Experiment & \SafeK{1} & \SafeK{3} & Safe@3+FS & Top-1 & Top-3 \\ \midrule
+E0 lane map, original & 96.0 [93, 98] & 98.3 [96, 99] & 98.3 & 26.7 [22, 32] & 65.3 [60, 70] \\
+E1 strips, no rules & 97.0 [94, 98] & \textbf{100.0} [99, 100] & 100.0 & 17.7 [14, 22] & 38.0 [33, 44] \\
+E4 strips, \RIN{1}--\RIN{5} strict & 74.7 [69, 79] & 82.3 [78, 86] & 100.0 & 17.7 & 38.0 \\
+E5 strips, rule priority & 90.7 [87, 93] & \textbf{100.0} [99, 100] & 100.0 & 17.7 & 38.0 \\
+B1 unverified top-1 & 97.0 [94, 98] & -- & -- & 17.7 & -- \\
+B2 random ranking + E5 & 74.7 [69, 79] & 100.0 [99, 100] & 100.0 & 7.3 [5, 11] & 20.7 [16, 26] \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+
+The labels verify in 100\,\% (strip) and 98\,\% (lane) of the scenarios; 71.5\,\% of the human
+strip actions keep all five Indian rules.
+
+\begin{itemize}
+  \item \textbf{H1 does not show in open loop}: with recorded futures as prediction and a 1\,s horizon,
+        almost every action of original SanDRA is safe. The freezing needs set-based prediction.
+  \item \textbf{Top-$k$ is not comparable across maps}: 3 lateral actions on lanes, 5--8 on strips.
+  \item \textbf{The LLM adds value beyond the verifier} (vs B2): top-1 safe 97.0 vs 74.7\,\%, matches the
+        human 2.4$\times$ as often (17.7 vs 7.3\,\%).
+  \item \textbf{Strict rules cost 18\,pp of \SafeK{3}} (E4), most in S3 (78\,\%). Priority (E5) restores
+        100\,\% and keeps 4.34 of 5 rules on average; a rule is dropped in 17.7\,\% of the scenarios
+        (\RIN{4}/\RIN{5} 17.7\,\%, \RIN{3} 13.0, \RIN{2} 9.3, \RIN{1} 8.0).
+  \item \textbf{Without verification (B1)} the top-1 collides with a recording in 3.0\,\% [2, 6] and breaks
+        a rule in another 22.3\,\%. With E5 neither happens.
+  \item \textbf{The LLM's actions differ from the humans'}: its top-1 is a left shift in 34\,\% of
+        scenarios, while 82\,\% of the human labels keep their strips. The description of free space on
+        the left may invite this.
+  \item \textbf{Prompt ablations} (100 scenarios): the rule prompt raises E4's \SafeK{1} from 75 to 84\,\%;
+        ``drive aggressively'' lowers it to 63\,\%; ``drive cautiously'' changes little.
+  \item \textbf{The LLM is not deterministic}: over three queries of the same 50 prompts \SafeK{1} is
+        95.3\,$\pm$\,3.1\,\% and Top-1 18.0\,$\pm$\,6.0\,\%; the top-1 is identical in all three in only 16\,\%.
+  \item \textbf{Runtime}: verification 0.05\,s per pair (lanes), 0.15\,s (strips; 0.08\,s with $\le$\,10
+        road users, 0.24\,s with 30--50). Pipeline build 3--11\,s.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{phase7_open_loop_runtime.png}\hfill
+\includegraphics[width=0.48\linewidth]{phase7_runtime_vs_obstacles.png}
+\caption{Verification time in open loop, and against the number of road users.}
+\end{figure}
+
+\section{Level 2 results: non-reactive closed loop}
+
+80 runs: 78 completed, 2 E3 runs aborted. Mean\,$\pm$\,std over egos; ``compliant steps'' = steps
+with monitored robustness $\ge 0$ (or no rule target). All success rates are 100\,\%.
+
+\begin{center}\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Exp. & Runs & Rear hits (runs) & \RIN{1} & \RIN{2} & \RIN{3} & \RIN{4} & \RIN{5} & Succ.\ steps & Distance [m] & Fail-safe \\ \midrule
+E0 & 15 & 18 (6) & 30.0 & 27.7 & 28.5 & 30.0 & 16.5 & 12.9 & 39.0 $\pm$ 25.9 & 35.6 $\pm$ 29.1\,\% \\
+E3 & 13 & 20 (9) & 30.0 & 27.1 & 29.1 & 30.0 & 20.7 & 18.0 & 23.0 $\pm$ 18.3 & 22.6 $\pm$ 16.2\,\% \\
+E4 (S3) & 5 & 12 (4) & 30.0 & 27.0 & 30.0 & 30.0 & 24.0 & 21.2 & 17.1 $\pm$ 3.8 & 24.0 $\pm$ 13.8\,\% \\
+E5 & 15 & 23 (11) & 30.0 & 27.5 & 29.7 & 30.0 & 18.5 & 16.5 & 25.2 $\pm$ 19.1 & 24.7 $\pm$ 25.8\,\% \\
+B1 & 15 & 23 (10) & 30.0 & 27.9 & 29.4 & 30.0 & 19.1 & 17.3 & 22.1 $\pm$ 11.0 & 16.7 $\pm$ 8.5\,\%* \\
+B2 & 15 & 14 (7) & 29.9 & 28.1 & 29.7 & 30.0 & 18.6 & 16.6 & 35.8 $\pm$ 16.0 & 25.3 $\pm$ 17.4\,\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+\noindent * B1 is not verified: its ``fail-safe'' steps are steps where the planner found no
+trajectory in the unverified action's corridor (or the LLM failed). At-fault collisions: 0 in every row.
+
+Fail-safe rate per setting (S1/S2/S3): E0 26.7 / 31.3 / \textbf{48.7\,\%}, E3 24.0 / 22.5 / 20.8\,\%,
+E5 44.7 / 8.0 / 21.3\,\%, E4 (S3) 24.0\,\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{phase7_fail_safe_rate.png}
+\caption{Closed-loop fail-safe rate per experiment and setting.}
+\end{figure}
+
+Paired Wilcoxon tests over the same egos:
+
+\begin{center}\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+Comparison & Fail-safe rate & Distance \\ \midrule
+E0 $\to$ E3 (13 egos) & $-$10.3\,pp, lower for 8/13, $p$ = 0.41 & $-$18.2\,m, shorter for 10/13, $\mathbf{p = 0.01}$ \\
+E0 $\to$ E5 (15) & $-$10.9\,pp, lower for 10/15, $p$ = 0.15 & $-$13.7\,m, $p$ = 0.10 \\
+E5 $\to$ B2 random (15) & +0.7\,pp, $p$ = 0.64 & +10.6\,m, longer for 12/15, $\mathbf{p = 0.048}$ \\
+E5 $\to$ B1 unverified (15) & $-$8.0\,pp, $p$ = 0.47 & $-$3.1\,m, $p$ = 0.89 \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{No at-fault collision in 78 runs} (2340 decisions). With 15 runs the at-fault rate is
+        below 20\,\% per experiment with 95\,\% confidence, below 4.7\,\% pooled.
+  \item \textbf{Rear hits} happen in 40--80\,\% of the runs (0.9--2.4 per run), mostly in S3 and after
+        braking: a property of the non-reactive replay.
+  \item \textbf{E0} is most often in fail-safe in S3 and least in freer flow, where its lane actions and
+        the default SPOT let it drive further.
+  \item \textbf{Distance is set by the LLM's caution}: random rankings drive 10.6\,m further than E5 with
+        the same verifier; E5's executed actions are mostly decelerate (51\,\% decelerate + keep\_strips,
+        18\,\% decelerate + shift\_left\_1).
+  \item \textbf{Rule priority in closed loop}: E5 drops rules on 8.3\,\% of verified steps, \RIN{1} only
+        on 0.3\,\%.
+  \item \textbf{Monitored compliance} is similar across experiments; \RIN{5} (keep left) holds on only
+        17--24 of 30 steps because the egos start right of the left half and stay near their strips.
+  \item \textbf{Runtime}: verification of all candidates of a step 0.12\,s (E0), 0.26\,s (E3), 0.34\,s
+        (E4), 0.55\,s (E5 with relaxation). LLM: 28--43\,s in the runs with up to 6 requests sharing
+        the GPU; \textbf{one request alone 12.3\,$\pm$\,1.7\,s} (strip prompt), 11.7\,s (lane prompt), against
+        the paper's 0.67\,s for Qwen3 on its hardware.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{phase7_reach_example.png}
+\caption{Reachable sets of strip actions on a DEL4 scenario (\ccode{IND_DEL4-1_5314_T-36008}),
+like the paper's Fig.~1/Fig.~5 (\ccode{tools/plot_reach_example.py}).}
+\end{figure}
+
+\section{Hypotheses}
+\label{sec:hypotheses}
+
+\begin{description}[leftmargin=1cm]
+  \item[H1 -- partly.] Open loop with recorded futures does not show it (\SafeK{3} 98.3\,\%). In closed
+     loop with SPOT, E0 has the highest fail-safe rate (35.6\,\%; 48.7\,\% in S3), but the difference to
+     E3/E5 is not significant with 15 egos.
+  \item[H2 -- partly.] No collisions: yes (0 at fault). Fewer fail-safes: about 10\,pp, not significant.
+     More distance: \textbf{no}, E0 drives further (significant against E3), because the LLM on the strip
+     prompt decelerates more often.
+  \item[H3 -- holds] (Phases~2/3): 99.7\,\% of steps covered without M3, a third of the area.
+  \item[H4 -- weakly.] E5 vs E4 in S3: 21.3 vs 24.0\,\% fail-safe over 5 egos, not significant. In open loop
+     the effect is large: \SafeK{3} 78\,\% (E4) vs 100\,\% (E5) in S3.
+  \item[H5 -- open loop yes, closed loop no.] B1's top-1 collides in 3.0\,\% and breaks a rule in 22.3\,\% of
+     the open-loop scenarios; E5's executed action never collides. In closed loop B1 had no at-fault
+     collision either: the LLM's mostly cautious actions plus a planner in the action's corridor were
+     enough in 15 runs; the closed loop is too small to show rare failures.
+\end{description}
+
+\section{Extension metrics}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Metric & Result \\ \midrule
+Prediction coverage per class & per-type SPOT 99.7\,\% of steps without M3 (Phase 2/3) \\
+Occupancy area & 48\,m\textsuperscript{2} vs 140\,m\textsuperscript{2} default; per class in the Phase~2 figure \\
+False acceptances & 0 at-fault collisions in 2340 closed-loop decisions; 0 unsafe labels under most-likely (Phase 6) \\
+Verification time & 0.08\,s ($\le$\,10 road users) to 0.24\,s (30--50) per pair, open loop \\
+Rule relaxation & open loop: a rule dropped in 17.7\,\% of scenarios; closed loop: 8.3\,\% of verified steps \\
+Action distribution & open-loop top-1: left shifts 34\,\%, keep\_strips 60\,\%; closed loop executed: decelerate 50--60\,\% \\
+Strip width (E6) & 0.7 / 1 / 1.5\,m: 66.7 / 70.0 / 68.3\,\% not frozen under per-type SPOT \\
+\bottomrule
+\end{tabularx}
+\end{center}

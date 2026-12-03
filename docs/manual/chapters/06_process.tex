@@ -1,0 +1,83 @@
+\chapter{How the work was organised}
+\label{ch:process}
+
+\section{Repositories}
+
+The upstream repository \code{CommonRoad/SanDRA} was forked to
+\code{neel685/SanDRA}; all work is on the branch \code{feature/laneless-india},
+created from upstream \code{develop} at commit \code{bb704f4}. The remote
+\code{upstream} has its push URL set to \code{DISABLE}, so nothing can be pushed
+there by accident. No pull request to upstream was opened. The C++
+dependencies live outside the repository (in a sibling folder \code{deps/}),
+built from pinned commits (Chapter~\ref{ch:setup}).
+
+\section{Phases}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.8cm,y=1cm]
+  \draw[thick,-{Stealth}] (0,0) -- (8.3,0);
+  \foreach \x/\n/\t/\d/\h in {0/0/baseline/30 Nov/0.55,1/1/converter/1 Dec/0.95,2/2/calibration/1 Dec/0.55,3/3/per-type SPOT/1 Dec/0.95,4/4/strips/1 Dec/0.55,5/5/rules/1--2 Dec/0.95,6/6/describer/2 Dec/0.55,7/7/evaluation/2--3 Dec/0.95} {
+    \fill[sandrablue] (\x+0.3,0) circle (3pt);
+    \node[above,font=\small\bfseries] at (\x+0.3,0.15) {\n};
+    \node[above,font=\scriptsize,align=center] at (\x+0.3,\h) {\t};
+    \node[below,font=\scriptsize,gray] at (\x+0.3,-0.1) {\d};
+  }
+\end{tikzpicture}
+\caption{The eight phases (2026). Each ends with an annotated tag \ccode{phase-N-<name>}.}
+\end{figure}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{llXl}
+\toprule
+Phase & Tag & Goal & Contribution \\ \midrule
+0 & \code{phase-0-baseline} & set up, reproduce the paper's Table IV setting 1 & -- \\
+1 & \code{phase-1-converter} & IIT Delhi data $\to$ CommonRoad; feasibility gate & C6 \\
+2 & \code{phase-2-calibration} & per-class limits; SPOT coverage test & C2 (part 1) \\
+3 & \code{phase-3-spot} & per-type SPOT inside the verifier & C2 (part 2) \\
+4 & \code{phase-4-strips} & strip actions and their verification & C1 \\
+5 & \code{phase-5-rules} & Indian rules, follower responsibility, priority & C3, C4 \\
+6 & \code{phase-6-describer} & strip describer, labeler; containment fix & C5 \\
+7 & \code{phase-7-eval} & open-loop and closed-loop evaluation & all \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The plan had stop points where the work waited for review: the end of
+Phase~0, the Phase~1 feasibility gate, before any paid LLM run, and before
+Level~3 or fine-tuning. Decisions taken at these reviews are recorded in the
+DEVLOG and in this manual (for example ``per-type SPOT uses p99 limits, lane
+changes for every class and M3 off'' after Phase~2).
+
+\section{Working rules}
+
+\begin{itemize}
+  \item \textbf{Original behaviour preserved.} New behaviour only behind flags with
+        original defaults; existing SanDRA code is not deleted or rewritten
+        (the few original-file edits are hooks, e.g.\ one \code{if spot_per_type}
+        branch at the top of \code{verify_sonia}).
+  \item \textbf{No raw data in git.} \code{data/} is git-ignored except its README,
+        the class map and the calibrated limits; \code{outputs/} and
+        \code{results*/} are ignored. Committed result summaries live in
+        \code{docs/india/tables} and \code{docs/india/figures}.
+  \item \textbf{Local LLM only}, qwen3:8b. Paid runs (GPT-4o) needed approval and a
+        cost estimate; none was run.
+  \item \textbf{Tests before every commit and push} (\code{pytest}); the golden-output
+        regression test guards the original path.
+  \item \textbf{Commits}: Conventional Commits, \code{type(scope): subject}, with types
+        feat, fix, refactor, test, docs, chore, build, perf, eval, data and scopes such
+        as converter, calibration, coverage, spot, strips, actions, verifier, reach,
+        rules, priority, describer, labeler, eval, docs, tests, setup. One logical
+        change per commit; the body says what, why and which phase. The CHANGELOG
+        is updated in the same commit.
+  \item \textbf{Documents}: \code{docs/india/RESULTS.md} (numbers per phase),
+        \code{docs/india/DEVLOG.md} (dated log of decisions, problems and
+        deviations), \code{CHANGELOG.md} (what changed), this manual.
+\end{itemize}
+
+\section{Hardware}
+
+All runs: a laptop with WSL2 Ubuntu 22.04, 11.8\,GB of RAM visible to Linux,
+an NVIDIA RTX 4060 Laptop GPU (8\,GB) for Ollama. Memory was the main
+constraint in Phase~7: the Ollama server holds about 8.4\,GB while serving
+qwen3:8b, and each evaluation process about 300\,MB.

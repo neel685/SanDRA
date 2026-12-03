@@ -510,3 +510,29 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
   (1 min). All files in one pytest process hung twice at ~80 % (once in a lock
   wait); the hang is not in the new tests (`test/india` passes alone in 23 s).
   `test_highenv_decider.py` (LLM calls) was not run during the evaluation.
+
+## 2026-12-03 — Repository structure and manual
+
+- **Goal**: someone who clones the fork can set it up and understand it without
+  asking; only the datasets stay manual (licences not confirmed).
+- **Setup scripts** reproduce what was done by hand in Phase 0
+  (`scripts/setup/00`–`06`, `setup_all.sh`), with the pinned dependency commits
+  (reach-semantic `0903148`, spot-sonia `1e20d8a`, Spot 2.11.6) and
+  `requirements/lock.txt` from `pip list --format=freeze` of the `.venv` every
+  result was produced with. The mirror/offline-wheel route of Phase 0 is not
+  needed on a normal network; `PIP_INDEX_URL` covers slow PyPI access.
+  `scripts/env.sh` locates the deps folder relative to the repository
+  (`SANDRA_DEPS`, default `../deps`), so the old `deps/env.sh` is no longer
+  needed. Checked on this machine: `check_setup.py` all OK, `run_tests.sh
+  --india` 69 passed. A from-scratch run of the build scripts on a fresh
+  machine was not done.
+- **Reproduction scripts** contain the exact commands behind RESULTS.md,
+  recovered from the session logs of each phase.
+- **Manual** (`docs/manual/`): LaTeX, chapters per phase, TikZ diagrams,
+  glossary of every codename (C1–C6, E0–E7, B1/B2, H1–H5, S1–S3, R_G/R_IN, …),
+  a catalogue of 56 bugs and pitfalls, setup, code reference, future work.
+- **Found while writing**: Phase 7 kept the plan's S3 = DEL3 ("congested"),
+  although Phase 1 had measured DEL2 as the slower site. Noted in RESULTS and
+  the manual; results unchanged.
+- **DiLu**: the paper's DiLu numbers are now cited in the Phase 0 table (the
+  plan's option of citing instead of re-running).

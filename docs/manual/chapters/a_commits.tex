@@ -1,0 +1,82 @@
+\chapter{Commit history}
+\label{app:commits}
+
+All commits of the fork after the fork point \code{bb704f4} (upstream \code{develop}), oldest first.
+Author and committer of every commit: \code{neel685}. Subjects follow Conventional Commits
+(\code{type(scope): subject}); the body of each commit gives what, why and the phase. Annotated
+phase tags are marked. The commit adding the setup tooling and this manual follows them.
+
+\begin{small}
+\begin{longtable}{p{1.4cm}p{1.8cm}p{11.2cm}}
+\toprule
+Commit & Date & Subject \\ \midrule \endhead
+\bottomrule \endfoot
+\code{8ea1d9d} & 2026-11-30 & build(setup): read reach-semantic root from env variable \\
+\code{3cce79a} & 2026-11-30 & chore(setup): ignore datasets and add India extension docs skeleton \\
+\code{e17a13e} & 2026-11-30 & test(tests): add golden-output regression test for original SanDRA \\
+\code{cd9a6ee} & 2026-11-30 & feat(config): add ollama\_think and llm\_timeout options \\
+\code{d526731} & 2026-11-30 & chore(setup): ignore local poetry.toml \\
+\code{11c0297} & 2026-11-30 & feat(eval): add single-scenario CommonRoad runner \\
+\code{de88e90} & 2026-11-30 & feat(eval): add resumable highway-env batch runner \\
+\code{73e261c} & 2026-11-30 & feat(eval): add configurable highway-env metrics tool \\
+\code{37cc841} & 2026-11-30 & docs(docs): record Phase 0 environment, LLM setup and checks \\
+\code{5ad3b2a} & 2026-12-01 & fix(eval): report highway-env metrics as Table IV step counts \\
+\code{e4ba7bf} & 2026-12-01 & fix(eval): split gapped obstacle trajectories before rule monitoring \\
+\code{445d301} & 2026-12-01 & docs(docs): log the setting-1 batch, its crash and the speed-up \\
+\code{f2d51eb} & 2026-12-01 & eval(eval): reproduce Table IV setting 1 with qwen3:8b \\
+\code{7ff38e8} & 2026-12-01 & docs(docs): note the Tk backend switch in test\_verifier.py \hfill\textbf{tag phase-0-baseline} \\
+\code{a400f86} & 2026-12-01 & feat(strips): add straight-road strip and lane maps \\
+\code{d72153e} & 2026-12-01 & data(converter): convert IIT Delhi CSV to CommonRoad strip scenarios \\
+\code{027217d} & 2026-12-01 & data(converter): add overview plot of the IIT Delhi carriageways \\
+\code{eff188a} & 2026-12-01 & eval(eval): add Phase 1 feasibility check on DEL\_2 strip scenarios \\
+\code{39410d4} & 2026-12-01 & docs(docs): log the Phase 1 converter session \hfill\textbf{tag phase-1-converter} \\
+\code{4360c07} & 2026-12-01 & data(converter): use real auto and bus footprints instead of CSV boxes \\
+\code{dc3b494} & 2026-12-01 & data(calibration): calibrate per-class motion limits from IIT Delhi data \\
+\code{9093b99} & 2026-12-01 & feat(spot): build per-type SPOT update maps from calibrated limits \\
+\code{8f16e5d} & 2026-12-01 & fix(converter): trim track ends where the tracker box is cut off \\
+\code{135bfc6} & 2026-12-01 & eval(coverage): test SPOT occupancy coverage on held-out IIT Delhi data \\
+\code{baf7c7a} & 2026-12-01 & docs(docs): add Phase 2 calibration and coverage results \\
+\code{eaa20e2} & 2026-12-01 & docs(docs): log the Phase 2 calibration session \hfill\textbf{tag phase-2-calibration} \\
+\code{dd83997} & 2026-12-01 & refactor(spot): share the SPOT update-rejection check \\
+\code{ebd1517} & 2026-12-01 & feat(spot): add per-type SPOT limits behind spot\_per\_type flag \\
+\code{b9cf55c} & 2026-12-01 & eval(spot): evaluate per-type set-based verification on IIT Delhi data \\
+\code{e8420e4} & 2026-12-01 & docs(docs): say footprint steps in the Phase 3 ablation note \\
+\code{a116d6e} & 2026-12-01 & docs(docs): log the Phase 3 per-type SPOT session \hfill\textbf{tag phase-3-spot} \\
+\code{9882656} & 2026-12-01 & feat(actions): add strip lateral actions and their LTLf templates \\
+\code{bcb9926} & 2026-12-01 & feat(strips): add EgoStripNetwork with occupied strips, shifts and gaps \\
+\code{71ed5a8} & 2026-12-01 & feat(verifier): verify strip actions behind the use\_strips flag \\
+\code{863f914} & 2026-12-01 & fix(reach): close lanelet-region holes on strip maps \\
+\code{8706be3} & 2026-12-01 & eval(strips): compare strip and lane actions on held-out scenarios \\
+\code{c3f3263} & 2026-12-01 & docs(docs): report Phase 4 strip-action results \hfill\textbf{tag phase-4-strips} \\
+\code{0abf4de} & 2026-12-01 & data(calibration): calibrate lateral clearance d(v, type) for R\_IN2 \\
+\code{ea53fa3} & 2026-12-01 & feat(rules): add IndianRule with source clauses and priority classes \\
+\code{ba0d9d8} & 2026-12-01 & feat(rules): verify R\_IN1-R\_IN5 on strip maps behind rule\_set \\
+\code{c4369a1} & 2026-12-01 & feat(rules): make followers responsible behind follower\_responsible \\
+\code{4ca3e88} & 2026-12-01 & feat(priority): relax rules by priority behind rule\_priority \\
+\code{5a8f1d8} & 2026-12-02 & fix(rules): drop slivers left by follower clipping \\
+\code{7a94606} & 2026-12-02 & eval(rules): evaluate Indian rules and priority relaxation \\
+\code{68dd350} & 2026-12-02 & docs(docs): add Phase 5 results and development log \hfill\textbf{tag phase-5-rules} \\
+\code{6bb5e1a} & 2026-12-02 & feat(rules): let R\_IN3 be kept by decelerating above the limit \\
+\code{ca6bfbe} & 2026-12-02 & fix(strips): keep the footprint within the strip set of an action \\
+\code{f4d26bb} & 2026-12-02 & feat(labeler): label recorded trajectories with strip actions \\
+\code{88c1f83} & 2026-12-02 & feat(describer): describe strip maps by strips and road-user types \\
+\code{5772a8b} & 2026-12-02 & feat(describer): parse strip actions in the decider's ranking \\
+\code{6d4f0f2} & 2026-12-02 & eval(rules): re-run Phase 5 with strip containment and R\_IN3 variant \\
+\code{6cc8884} & 2026-12-02 & eval(labeler): label recorded ego trajectories and verify the labels \\
+\code{9acab6b} & 2026-12-02 & eval(strips): measure the verification cost of strip containment \\
+\code{ed9fd27} & 2026-12-02 & eval(strips): re-run Phase 4 strip actions with strip containment \\
+\code{7c4e18c} & 2026-12-02 & docs(docs): add Phase 6 results and the Phase 4/5 corrections \hfill\textbf{tag phase-6-describer} \\
+\code{0589ee8} & 2026-12-02 & eval(strips): re-run the 0.7 m strip map with strip containment \\
+\code{c457058} & 2026-12-02 & feat(describer): describe motorcycles on Indian lane maps \\
+\code{a1f0373} & 2026-12-02 & feat(rules): add a robustness monitor for R\_IN1-R\_IN5 on traces \\
+\code{5c02c67} & 2026-12-02 & feat(eval): add the open-loop evaluation runner \\
+\code{e6fdb2e} & 2026-12-02 & feat(eval): add the non-reactive closed-loop evaluation runner \\
+\code{357ed11} & 2026-12-02 & feat(eval): add Phase 7 analysis scripts and the reachable-set figure \\
+\code{8365cf2} & 2026-12-02 & fix(eval): brake along the road in the closed-loop emergency stop \\
+\code{fce171d} & 2026-12-03 & fix(eval): verify closed-loop E0 without the interstate rules \\
+\code{8f3b0bc} & 2026-12-03 & fix(eval): keep open-loop rows as JSON lines before writing the CSV \\
+\code{38ac9bc} & 2026-12-03 & eval(eval): run the open-loop evaluation on 300 held-out scenarios \\
+\code{9643e43} & 2026-12-03 & eval(eval): run the non-reactive closed-loop evaluation \\
+\code{c29314f} & 2026-12-03 & docs(docs): add Phase 7 evaluation results and hypotheses \hfill\textbf{tag phase-7-eval} \\
+\end{longtable}
+\end{small}

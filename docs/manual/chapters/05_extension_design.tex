@@ -1,0 +1,260 @@
+\chapter{Extending SanDRA to lane-less traffic: the design}
+\label{ch:design}
+
+\section{Why SanDRA breaks on Indian roads}
+
+Every component of SanDRA assumes lanes:
+
+\begin{itemize}
+  \item \textbf{Actions} are lane actions. On a road where nobody keeps lanes,
+        ``follow the lane'' is either meaningless (on a 3.5\,m lane map a
+        two-wheeler and a car share a lane) or impossible (lanes are not
+        where vehicles are).
+  \item \textbf{\RG{1}} finds the vehicle ahead \emph{in the same lanelet}. A
+        two-wheeler half a metre to the side, overlapping the ego vehicle's
+        path, is not ``ahead'' for it.
+  \item \textbf{The rules are German}: no keep-left, no overtaking side, no
+        lateral clearance.
+  \item \textbf{The describer} talks in lanes and knows only CommonRoad's
+        vehicle types (it even raises an error on motorcycles, Phase~7).
+  \item \textbf{SPOT} uses one car-like limit set for all vehicles and
+        lane-based occupancy models (M2, M3) that assume lane discipline.
+\end{itemize}
+
+As explained in Chapter~\ref{ch:intro}, this leaves two bad options: keep the
+lane assumptions and lose the guarantee, or drop them and freeze.
+
+\section{The six contributions}
+
+\subsection*{C1 -- Virtual strips instead of lanes}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.85cm,y=0.55cm]
+  \def\N{10}
+  \fill[gray!8] (0,0) rectangle (13,\N);
+  \foreach \i in {0,...,\N} \draw[gray!45] (0,\i) -- (13,\i);
+  \draw[very thick] (0,0) -- (13,0); \draw[very thick] (0,\N) -- (13,\N);
+  \foreach \i in {1,...,\N} \node[font=\tiny,gray] at (-0.3,\i-0.5) {\i};
+  \node[font=\scriptsize,gray,rotate=90] at (-0.8,\N/2) {strip index (1\,m each)};
+  % current strips of ego: 3-4 (ego spans y=2.4..4.3)
+  \fill[sandrablue!12] (0,2) rectangle (13,5);
+  \fill[sandragreen!15] (0,4) rectangle (13,7);
+  \draw[sandragreen,thick,dashed] (0,4) rectangle (13,7);
+  \draw[sandrablue,thick] (0,2) rectangle (13,5);
+  \filldraw[fill=sandrablue!70,draw=black] (1,2.3) rectangle (3.6,4.7);
+  \node[white,font=\scriptsize] at (2.3,3.5) {ego};
+  % others
+  \filldraw[fill=sandraorange!70,draw=black] (6,5.4) rectangle (7.3,6.4); \node[font=\tiny] at (6.65,5.9) {M2W};
+  \filldraw[fill=sandraorange!70,draw=black] (5.2,0.5) rectangle (7.9,2.5); \node[font=\tiny] at (6.55,1.5) {car};
+  \filldraw[fill=sandraorange!70,draw=black] (9,7.3) rectangle (10.4,9.3); \node[font=\tiny] at (9.7,8.3) {auto};
+  % gap
+  \draw[sandrared,thick,decorate,decoration={brace,amplitude=4pt}] (13.1,9.95) -- (13.1,7.05);
+  \node[right,font=\scriptsize,sandrared,align=left] at (13.3,8.5) {free gap\\(ENTER\_GAP)};
+  \node[right,font=\scriptsize,sandrablue,align=left] at (13.3,3.5) {strips 3--5:\\KEEP\_STRIPS};
+  \node[right,font=\scriptsize,sandragreen,align=left] at (13.3,5.8) {strips 5--7:\\SHIFT\_LEFT\_2};
+  \draw[arr] (0.2,-0.9) -- node[below,font=\scriptsize]{direction of travel} (3,-0.9);
+\end{tikzpicture}
+\caption{The strip map. The carriageway is cut into 1\,m strips (lanelets). The ego vehicle's
+footprint touches strips 3--5; KEEP\_STRIPS keeps it within them, SHIFT\_LEFT\_2 moves the set to
+strips 5--7, ENTER\_GAP targets the nearest free lateral interval ahead that is wide enough.
+Left is up (the dataset's roads are drawn with the left edge on top).}
+\label{fig:strips}
+\end{figure}
+
+The carriageway is divided into $N$ narrow longitudinal strips of width $w$
+(default 1\,m), each a CommonRoad lanelet with left/right adjacency, all
+in the direction of travel. A vehicle occupies the set of strips its footprint
+overlaps. The new lateral actions (\code{StripLateralAction}) are:
+
+\begin{description}[leftmargin=1cm]
+  \item[KEEP\_STRIPS] stay within the currently occupied strips;
+  \item[SHIFT\_LEFT\_$k$, SHIFT\_RIGHT\_$k$] move the occupied set by $k$ strips
+     ($k \le$ \flag{max_shift_k}, default 2, at most 3), clipped at the road edge;
+  \item[ENTER\_GAP] move into the nearest free lateral gap ahead: a contiguous
+     strip interval at least as wide as the ego vehicle plus 0.5\,m, free of
+     other footprints within $\max(10\,\text{m}, 2\,\text{s} \cdot v)$ ahead.
+\end{description}
+
+The longitudinal actions are unchanged. The strip map is built by the
+converter (C6); the lane map of the same road (3.5\,m lanes) is built too, for
+the baseline. Flags: \flag{use_strips}, \flag{strip_width},
+\flag{max_shift_k}, \flag{strip_containment}.
+
+\subsection*{C2 -- Per-type, data-calibrated set-based prediction}
+
+Each vehicle class gets SPOT limits measured from the data: the 99th
+percentile of speed, of longitudinal acceleration and braking, and of the total
+acceleration, computed from smoothed trajectories of the training part of each
+recording. Autos are cars in CommonRoad's type system, so their limits are set
+per obstacle ID from a side table. Lane constraints are switched off, as is SPOT's M3.
+The prediction is validated by a \emph{coverage test}: what share of real
+future footprints lies inside the predicted occupancy. Vehicles that appear
+later in the scene are covered by \emph{phantoms} in entry zones, and only
+obstacles that can physically reach the ego vehicle within the horizon are
+passed to SPOT. Flags: \flag{spot_per_type}, \flag{limits_file},
+\flag{spot_limit_level}, \flag{spot_safe_distance}, \flag{spot_entry_zone}.
+
+\subsection*{C3 -- Indian traffic rules in LTLf}
+
+Five rules (\code{IndianRule}), each with its source clause in the Motor
+Vehicles (Driving) Regulations, 2017 and a priority class:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{llXl}
+\toprule
+Rule & Meaning & How it is enforced & Class \\ \midrule
+\RIN{1} & safe distance to the leader & LTLf with strip-aware predicates & safety \\
+\RIN{2} & lateral clearance $d(v, \text{type})$ & other road users' shapes widened by $d$ & safety \\
+\RIN{3} & speed limit (50\,km/h assumed) & cap on the ego vehicle's speed & safety \\
+\RIN{4} & overtake on the right & LTLf: beside a slower vehicle $\Rightarrow$ right of it & convenience \\
+\RIN{5} & keep left unless overtaking & LTLf: avoid the right part of the road & convenience \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+India drives on the left, so overtaking happens on the right. ``Leader'' means a
+vehicle in front that overlaps the ego vehicle's strips; ``beside'' means
+longitudinal overlap. The flag \flag{follower_responsible} adds the
+convention that a vehicle behind is responsible for not hitting the ego
+vehicle in the ego vehicle's own strips. Flags: \flag{rule_set}~=~\code{"india"},
+\flag{india_speed_limit}, \flag{india_speed_decelerate},
+\flag{india_left_portion}, \flag{rule_target_range},
+\flag{rule_max_targets}, \flag{follower_responsible}.
+
+\subsection*{C4 -- Priority-ordered rule enforcement}
+
+With \flag{rule_priority}: verify all $k$ candidates with all rules; if none
+passes, drop the lowest-priority remaining rule and verify again, until a
+candidate passes or no rule is left. Convenience rules go first (\RIN{5}, then
+\RIN{4}), then safety rules in reverse priority (\RIN{3}, \RIN{2}, \RIN{1}).
+Collision freedom is not a rule and is never dropped. Which rules were dropped
+is logged.
+
+\subsection*{C5 -- Strip- and type-aware description and labels}
+
+\flag{describer_mode}~=~\code{"strip"} describes road users by everyday type
+(``two-wheeler'', ``auto'', ``bus'') and by strips (``in strips 7--8, 2 strips
+to your left, 9.2\,m ahead, closing at 2.1\,m/s''), explains every available
+strip action, and lists the Indian rules. \code{StripTrajectoryLabeler}
+labels recorded trajectories with strip actions. Optional: LoRA fine-tuning on
+Indian labels (not done).
+
+\subsection*{C6 -- Lane-less scenarios from drone data}
+
+\code{tools/convert_iitd.py} turns the IIT Delhi CSV files into CommonRoad
+scenarios with a straight strip map and a lane map of the same road, one ego
+vehicle per scenario, and all other road users as dynamic obstacles with their
+recorded trajectories.
+
+\section{The extended architecture}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.5cm and 0.6cm]
+  \node[newblock] (data) {IIT Delhi CSV\\\footnotesize \textbf{C6} converter};
+  \node[newblock,right=of data] (scen) {Scenario\\\footnotesize strip map + lane map\\\footnotesize + class side table};
+  \node[newblock,right=of scen] (desc) {\textbf{C5} Strip describer\\\footnotesize types, strips, gaps,\\\footnotesize Indian rules};
+  \node[block,right=of desc] (llm) {LLM\\\footnotesize top-3 pairs};
+  \node[newblock,below=1.2cm of llm] (act) {\textbf{C1} strip actions\\\footnotesize \code{EgoStripNetwork}\\\footnotesize $\to$ InLanelet sets};
+  \node[newblock,left=of act] (rules) {\textbf{C3} \RIN{1}--\RIN{5}\\\footnotesize formulas, widening,\\\footnotesize speed cap, followers};
+  \node[block,left=of rules] (reach) {reach-semantic\\\footnotesize verification};
+  \node[newblock,left=of reach] (pred) {\textbf{C2} per-type SPOT\\\footnotesize limits.json, phantoms,\\\footnotesize relevance filter};
+  \node[newblock,below=1.1cm of reach] (prio) {\textbf{C4} priority relaxation\\\footnotesize drop \RIN{5}, \RIN{4}, \RIN{3}, \RIN{2}, \RIN{1}};
+  \node[block,left=of prio] (exec) {execute / fail-safe};
+  \draw[arr] (data) -- (scen); \draw[arr] (scen) -- (desc); \draw[arr] (desc) -- (llm);
+  \draw[arr] (llm) -- (act); \draw[arr] (act) -- (rules); \draw[arr] (rules) -- (reach);
+  \draw[arr] (pred) -- (reach); \draw[arr] (reach) -- (prio); \draw[arr] (prio) -- (exec);
+  \draw[arr] (scen.south) |- (pred.north);
+\end{tikzpicture}
+\caption{The extended pipeline. Green boxes are new (C1--C6); the decision loop of
+Figure~\ref{fig:sandra-pipeline} is unchanged.}
+\end{figure}
+
+\section{Design principle: flags with original defaults}
+
+\begin{keyidea}[The original must keep working]
+Every new behaviour sits behind a flag in \code{SanDRAConfiguration} whose
+default reproduces the original SanDRA. The golden-output test
+(\code{test/india/test_regression_original.py}) records the deterministic part
+of a decision on \code{DEU_Goeppingen-37_1_T-4} (available actions, formulas,
+verification results) and checks it is unchanged after every change.
+\end{keyidea}
+
+\begingroup\small
+\begin{longtable}{p{4.3cm}p{2.3cm}p{1.2cm}p{6.2cm}}
+\toprule
+Flag & Default & Phase & Effect \\ \midrule \endhead
+\flag{ollama_think} & None & 0 & False disables Qwen3's reasoning \\
+\flag{llm_timeout} & 30\,s & 0 & per-call LLM timeout (90\,s used locally) \\
+\flag{use_strips} & False & 4 & strip actions on a strip map \\
+\flag{strip_width} & 1.0\,m & 4 & width of the strips of converted scenarios \\
+\flag{max_shift_k} & 2 & 4 & largest shift $k$ (at most 3) \\
+\flag{strip_containment} & True & 4/5 & footprint must stay \emph{within} the action's strips (False: Phase~4 encoding) \\
+\flag{spot_per_type} & False & 3 & per-class calibrated SPOT (with \flag{use_sonia}) \\
+\flag{limits_file} & \code{data/calibration/limits.json} & 2/3 & calibrated limits and clearances \\
+\flag{spot_limit_level} & ``99'' & 3 & percentile: ``95'', ``99'', ``99.5'' \\
+\flag{spot_safe_distance} & False & 3 & SPOT's M3 on (ablation) \\
+\flag{spot_entry_zone} & 15\,m & 3 & length of the unobserved entry zones covered by phantoms \\
+\flag{describer_mode} & ``lane'' & 6 & ``strip'' = \code{StripDescriber} \\
+\flag{describer_max_road_users} & 15 & 6 & road users in the strip prompt \\
+\flag{rule_set} & ``interstate'' & 5 & ``india'' = \RIN{1}--\RIN{5} \\
+\flag{rule_priority} & False & 5 & priority relaxation (C4) \\
+\flag{follower_responsible} & False & 5 & followers' occupancy cut from the ego vehicle's strips \\
+\flag{india_speed_limit} & 50\,km/h & 5 & \RIN{3} limit \\
+\flag{india_speed_decelerate} & True & 5/6 & above the limit at $t=0$, \RIN{3} is kept by decelerating \\
+\flag{india_left_portion} & 0.5 & 5 & share of the road that counts as ``left'' (\RIN{5}) \\
+\flag{rule_target_range} & 40\,m & 5 & range of rule targets \\
+\flag{rule_max_targets} & 3 & 5 & vehicles to pass considered by \RIN{4}/\RIN{5} \\
+\bottomrule
+\end{longtable}
+\endgroup
+
+\section{Evaluation design}
+\label{sec:eval-design}
+
+The evaluation mirrors the paper's protocol, adapted to Indian data.
+
+\paragraph{Test levels.} Level~1 \emph{open loop}: one decision per recorded
+scenario, verified with the recorded futures (as the paper's MONA protocol,
+$\Delta t = 0.04$\,s, $h = 25$, $k = 3$). Level~2 \emph{non-reactive closed
+loop}: the ego vehicle executes SanDRA's decisions through the reactive
+planner for 30 decisions ($\Delta t = 0.2$\,s) while the others replay their
+recordings. Level~3 \emph{reactive}: others react (stretch goal, not done).
+
+\paragraph{Experiment matrix.}
+\begin{center}\small
+\begin{tabular}{llllllp{4.2cm}}
+\toprule
+ID & Map & Actions & Prediction & Rules & Priority & Purpose \\ \midrule
+E0 & lane & lane & original & interstate & off & original SanDRA (RQ1) \\
+E1 & strip & strip & most-likely & none & off & effect of strips alone \\
+E2 & strip & strip & default SPOT & none & off & strips + unmodified set-based \\
+E3 & strip & strip & per-type SPOT & none & off & effect of C2 (RQ4) \\
+E4 & strip & strip & per-type SPOT & india & off & strict Indian rules \\
+E5 & strip & strip & per-type SPOT & india & on & priority (RQ5) \\
+E6 & \multicolumn{5}{l}{E5 with strip width 0.7 / 1.0 / 1.5\,m} & strip width (RQ3) \\
+E7 & \multicolumn{5}{l}{E5 with lane vs strip describer; base vs fine-tuned} & LLM input (RQ6) \\
+B1 & \multicolumn{5}{l}{E5 without verification} & DiLu-style unverified LLM \\
+B2 & \multicolumn{5}{l}{E5 with random ranking} & does the LLM add value? \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Settings.} S1 = DEL4/DEL5 (10.5\,m road, freer flow), S2 =
+DEL2/NDA1/NDA2 (14\,m, medium), S3 = DEL3 (14\,m, congested in the plan; see
+Phase~1 for what the data showed).
+
+\paragraph{Hypotheses.}
+\begin{description}[leftmargin=1cm]
+  \item[H1] E0 has a high fail-safe rate and low \SafeK{k} on lane-less data.
+  \item[H2] E3--E5 reduce the fail-safe rate and increase distance versus E0, with zero collisions under set-based prediction.
+  \item[H3] Per-type SPOT reaches near-complete coverage ($\ge 99\,\%$) with smaller occupancy than the default.
+  \item[H4] E5 has a lower fail-safe rate than E4 in S3 (congested).
+  \item[H5] B1 (unverified) has collisions or rule violations that E5 does not.
+\end{description}
+
+\paragraph{Extension metrics.} Prediction coverage per class, mean occupancy
+area, false acceptances (actions verified safe that collide with a recording),
+verification time against road users and strips, rule-relaxation statistics,
+and the distribution of chosen actions.

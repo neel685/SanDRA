@@ -37,6 +37,67 @@ Technical University of Munich
  </div>
 
 
+## 🛣️ This fork: SanDRA for lane-less Indian mixed traffic
+
+This fork (`neel685/SanDRA`, branch `feature/laneless-india`) extends SanDRA to
+roads without lane discipline, using drone recordings of Delhi and Noida
+traffic (IIT Delhi UAV dataset). Every addition sits behind a configuration
+flag whose default keeps the original SanDRA unchanged (checked by a
+golden-output regression test). The original README continues below
+[Setup](#️-setup).
+
+**Start here**
+
+| | |
+|---|---|
+| 📘 **Manual** (from zero: SanDRA, every phase, every bug fix, setup) | [`docs/manual/sandra_india_manual.pdf`](docs/manual/sandra_india_manual.pdf) (LaTeX sources next to it) |
+| ⚙️ **Setup** (everything except the datasets) | [`docs/india/SETUP.md`](docs/india/SETUP.md) — `scripts/setup/setup_all.sh` |
+| 📊 **Results** per phase | [`docs/india/RESULTS.md`](docs/india/RESULTS.md) |
+| 📝 **Development log** (decisions, bugs, deviations) | [`docs/india/DEVLOG.md`](docs/india/DEVLOG.md) |
+| 🗂️ **Change log** | [`CHANGELOG.md`](CHANGELOG.md) |
+| 💾 **Datasets** (not committed) | [`data/README.md`](data/README.md) |
+
+**Quick start**
+
+```bash
+git checkout feature/laneless-india
+scripts/setup/setup_all.sh      # system packages, .venv, Spot, reach-semantic, SPOT, Ollama
+source scripts/env.sh           # in every new shell
+python scripts/check_setup.py
+scripts/run_tests.sh            # one pytest process per file
+```
+
+**What the fork adds** (contributions C1-C6; details in the manual)
+
+| | Contribution | Flag(s) in `SanDRAConfiguration` | Code |
+|---|---|---|---|
+| C1 | Virtual 1 m strips instead of lanes; actions KEEP_STRIPS, SHIFT_LEFT/RIGHT_k, ENTER_GAP | `use_strips`, `strip_width`, `max_shift_k`, `strip_containment` | `sandra/actions.py`, `sandra/verifier.py`, `sandra/utility/road_network.py`, `sandra/india/road.py` |
+| C2 | Per-vehicle-type set-based prediction calibrated on the data | `spot_per_type`, `limits_file`, `spot_limit_level`, `spot_safe_distance`, `spot_entry_zone` | `sandra/india/set_based.py`, `sandra/india/spot_limits.py` |
+| C3 | Indian traffic rules R_IN1-R_IN5 in LTLf | `rule_set = "india"`, `india_*`, `rule_target_*`, `follower_responsible` | `sandra/rules.py`, `sandra/india/rules.py`, `sandra/india/predicates.py` |
+| C4 | Priority-ordered rule relaxation (collision freedom never dropped) | `rule_priority` | `sandra/commonroad/reach.py`, `sandra/decider.py` |
+| C5 | Strip- and type-based scene description; strip labels | `describer_mode = "strip"` | `sandra/india/describer.py`, `sandra/labeler.py` |
+| C6 | Converter: IIT Delhi CSV → lane-less CommonRoad scenarios | — | `sandra/india/iitd.py`, `tools/convert_iitd.py` |
+
+**Repository map**
+
+```
+sandra/                 the SanDRA package (original code + fork changes behind flags)
+  india/                new modules of the fork (converter, strips, SPOT limits, rules, describer, monitor)
+  commonroad/           CommonRoad describer and the reachability verifier (reach.py)
+  highenv/              highway-env closed loop (original)
+tools/                  command-line tools of the fork: conversion, calibration, evaluations, plots
+experiments/            original analysis scripts + india_*_analysis.py (Phase 7)
+test/                   original tests; test/india/ = the fork's tests
+scripts/setup/          step-by-step environment setup
+scripts/reproduce/      one script per phase, exactly the commands behind RESULTS.md
+scripts/env.sh          environment to source in every shell
+requirements/           exact package versions (lock.txt), optional rule monitor
+data/                   datasets and generated scenarios (git-ignored; calibration files committed)
+docs/india/             RESULTS, DEVLOG, SETUP, tables/ and figures/ of every phase
+docs/manual/            the LaTeX manual and its PDF
+scenarios/              original CommonRoad example scenarios
+```
+
 ## ⚙️ Setup
 For using **SanDRA** with OpenAI models, you need an OpenAI API-key. Make sure to export it as environment variable named **OPENAI_API_KEY**.
 If you'd rather use local models, you can follow the instructions in section [Run with local LLMs](#run-with-local-llms).

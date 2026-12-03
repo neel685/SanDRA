@@ -1,0 +1,172 @@
+\chapter{Phase 1: from drone data to lane-less scenarios (C6)}
+\label{ch:phase1}
+
+\textbf{Goal.} Convert the IIT Delhi drone recordings into CommonRoad scenarios
+that SanDRA can load, with a strip map and a lane map of the same road, and
+pass a \emph{feasibility gate}: the reachability analysis and SPOT must run on
+them without errors.
+
+\section{The data}
+
+The IIT Delhi UAV mixed-traffic dataset (Zenodo, DOI 10.5281/zenodo.17745347,
+CC-BY-4.0) has five releases: DEL2, DEL3, DEL4, DEL5 (Delhi) and NDA (Noida,
+two sections NDA1 and NDA2), about 810\,MB, downloaded with their MD5 sums
+checked. Each CSV row is one vehicle at one time: track ID, time, local X/Y in
+metres, and depending on the site size, heading, speed and accelerations, and
+the class. What the data actually looked like differed from the plan in
+several ways, all handled in the converter:
+
+\begin{itemize}
+  \item \textbf{10\,Hz}, not 30\,fps.
+  \item \textbf{More classes}: Car, Motorcycle (M2W), Tuk-Tuk (M3W, auto-rickshaw),
+        Medium Vehicle (LCV), Bus, Heavy Vehicle (HCV), and also Bicycle and
+        Pedestrian (2--44 tracks per site). The mapping to CommonRoad types and
+        SPOT classes is configurable in \code{data/calibration/class_map.yaml}.
+  \item \textbf{Fixed sizes per class} (boxes of the tracking software, not
+        measured): car 2.0\,$\times$\,5.0\,m, two-wheeler and auto both
+        1.0\,$\times$\,2.5\,m, bus 4.0\,$\times$\,12.5\,m. The auto is too narrow and
+        the bus too wide; Phase~2 replaced them by real footprints.
+  \item \textbf{Two CSV layouts}: DEL2/DEL3/NDA with \code{;} separators, sizes
+        and heading; DEL4/DEL5 with \code{,} and neither.
+  \item \textbf{Several roads per file}: both carriageways, service roads, ramps.
+        The carriageway is selected with a lateral band per site
+        (\code{sandra/india/iitd_sites.yaml}), read off an overview plot.
+  \item \textbf{Congestion}: DEL2 is the congested site (mean 14\,km/h); DEL3 is near
+        free flow (32\,km/h), contrary to the plan's settings table.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{phase1_sites_raw.png}
+\caption{Raw positions of the six sites, the selected carriageway bands and the
+estimated straight road (\ccode{tools/plot_iitd_sites.py}).}
+\end{figure}
+
+\section{The converter step by step}
+
+\code{tools/convert_iitd.py} (logic in \code{sandra/india/iitd.py} and
+\code{sandra/india/road.py}):
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.35cm and 0.45cm, every node/.style={font=\scriptsize}]
+  \node[newblock,text width=2cm] (a) {read CSV\\km/h $\to$ m/s\\class map};
+  \node[newblock,right=of a,text width=2cm] (b) {select carriageway band; split tracks at gaps};
+  \node[newblock,right=of b,text width=2cm] (c) {road axis by PCA; rotate};
+  \node[newblock,right=of c,text width=2cm] (d) {Savitzky--Golay smoothing (1.5\,s, cubic)};
+  \node[newblock,right=of d,text width=2cm] (e) {speed, heading, accel.\ from smoothed positions};
+  \node[newblock,below=0.8cm of e,text width=2cm] (f) {trim 0.7\,s at track ends};
+  \node[newblock,left=of f,text width=2cm] (g) {estimate road edges; strips + lanes};
+  \node[newblock,left=of g,text width=2cm] (h) {resample to $\Delta t$; pick egos (cars)};
+  \node[newblock,left=of h,text width=2cm] (i) {scenario: obstacles, planning problem, goal};
+  \node[newblock,left=of i,text width=2cm] (j) {write XML + \code{.meta.json}};
+  \draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d); \draw[arr] (d)--(e);
+  \draw[arr] (e)--(f); \draw[arr] (f)--(g); \draw[arr] (g)--(h); \draw[arr] (h)--(i); \draw[arr] (i)--(j);
+\end{tikzpicture}
+\caption{Conversion pipeline (the trimming step was added in Phase~2).}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Smoothing.} The CSV positions are already smooth (Savitzky--Golay
+        residual under 3\,cm), but accelerations derived from them have long tails
+        (p99.9 of $|a_{\text{lon}}|$ about 11\,m/s\textsuperscript{2}). Chosen:
+        Savitzky--Golay, window 15 samples (1.5\,s), cubic. It cuts the p99.9 to
+        10.1\,m/s\textsuperscript{2}, keeps the p99 at 3.1 and changes speed by at most
+        $\pm$0.22\,m/s. Heading is held while speed is below 0.5\,m/s.
+  \item \textbf{Road axis.} PCA of positions of vehicles travelling along the
+        carriageway. The CSV x axis is within 0.6\textdegree{} of the road at every
+        site, but that still matters: 0.5\textdegree{} over 176\,m is 1.5\,m sideways.
+  \item \textbf{Road.} A straight road whose width is estimated from the footprints
+        (0.1\,\% and 99.9\,\% quantiles of their edges), cut into strips of
+        \code{--strip-width} (default 1\,m) and, separately, into $\approx$3.5\,m lanes.
+  \item \textbf{Scenarios.} Every \code{--stride} seconds a car is chosen as ego vehicle;
+        everybody else becomes a dynamic obstacle with its recorded trajectory. The goal
+        is a 4\,m $\times$ 3\,m rectangle at the recorded state of the goal step
+        ($\pm$2.5\,m/s, $\pm$0.2\,rad), as in MONA. Closed-loop settings: $\Delta t$ = 0.2\,s,
+        45 steps (30 decisions + $h$ = 15), goal at step 30.
+  \item \textbf{Names.} The plan's \code{IND_<site>-<seq>_T-<t>} is not a valid
+        CommonRoad benchmark ID (CommonRoad rewrites it to \code{ZAM_...}). Used:
+        \code{IND_<site>-<carriageway>_<ego track>_T-<frame>}, frame counted from 1
+        (CommonRoad reads \code{T-0} back as \code{T-1}).
+\end{enumerate}
+
+\begin{bugbox}{Verifier takes a minute to build}
+With a road vertex every 2\,m, building the verifier took 63\,s on a scenario with 152 vehicles.
+reach-semantic plans a route per obstacle and compares lanelets through the string form of their
+vertex arrays. A vertex every 10\,m (enough for a straight road) gives 22\,s with identical results.
+\end{bugbox}
+
+\begin{bugbox}{Ego vehicle at the road edge has no reachable set}
+reach-semantic inflates the ego vehicle by its inscribed circle; a footprint touching the edge
+leaves nothing. Ego candidates now keep 0.1\,m from both edges.
+\end{bugbox}
+
+\section{Sites}
+
+\begin{center}\small
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+Site & Width (nominal) & Length & Edge dev. & Strips / lanes & Scenarios & Road users (min/med/max) \\ \midrule
+DEL2 & 15.10 (14)\,m & 176\,m & 1.06\,m & 15 / 4 & 379 & 21 / 106 / 182 \\
+DEL3 & 14.05 (14)\,m & 177\,m & 1.28\,m & 14 / 4 & 379 & 20 / 51 / 80 \\
+DEL4 & 9.37 (10.5)\,m & 194\,m & 1.51\,m & 9 / 3 & 371 & 6 / 20 / 42 \\
+DEL5 & 9.15 (10.5)\,m & 195\,m & 1.02\,m & 9 / 3 & 346 & 4 / 17 / 39 \\
+NDA1 & 17.18 (14)\,m & 163\,m & 2.79\,m & 17 / 5 & 170 & 6 / 17 / 32 \\
+NDA2 & 12.11 (14)\,m & 160\,m & 2.73\,m & 12 / 3 & 191 & 4 / 15 / 30 \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+
+``Edge dev.'' is the largest deviation of a 10\,m section's edge from the straight
+road. NDA1/NDA2 are approximate: merge ramps and U-turn flows join the
+carriageway (the NDA1 band was tightened to exclude a ramp).
+
+\section{Feasibility gate}
+
+\code{tools/feasibility_india.py} runs the \emph{unchanged} original SanDRA on two
+DEL2 scenarios and verifies each of its 9 lane-action pairs. On the strip map a
+``lane'' is one strip.
+
+\begin{center}\small
+\begin{tabular}{llllll}
+\toprule
+Scenario & Map & Prediction & Build & Safe pairs & Per pair \\ \midrule
+3025 (152 road users) & strips & most-likely & 23.2\,s & 9/9 & 0.23\,s \\
+ & strips & default SPOT & 20.7\,s & \textbf{0/9} & 0.36\,s \\
+ & lanes & most-likely & 9.5\,s & 6/9 & 0.23\,s \\
+ & lanes & default SPOT & 7.3\,s & 1/9 & 0.19\,s \\
+13179 (28 road users) & strips & most-likely & 4.3\,s & 9/9 & 0.03\,s \\
+ & strips & default SPOT & 4.2\,s & \textbf{0/9} & 0.04\,s \\
+ & lanes & most-likely & 0.9\,s & 6/6 & 0.02\,s \\
+ & lanes & default SPOT & 0.9\,s & 1/6 & 0.02\,s \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{phase1_feasibility_IND_DEL2-1_13179_T-27001.png}
+\caption{Feasibility check on a DEL2 scenario: strip map with road users by class,
+reachable set under most-likely prediction, and the default SPOT occupancy at the horizon.}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Gate passed}: scenarios load, reach-semantic and SPOT run.
+  \item \textbf{Default SPOT freezes} on lane-less data, even in light traffic: with
+        $a_{\max} = 12$, $v_{\max} = 30$ and no lane constraint every vehicle's occupancy
+        spreads over the whole road width within the horizon.
+  \item \textbf{Runtime}: the verifier build is dominated by reach-semantic routing every
+        obstacle (23\,s for 152 road users); verification is 0.02--0.36\,s per pair.
+  \item \textbf{Late vehicles}: SPOT only predicts vehicles present at $t = 0$; those entering
+        later keep their recorded trajectory (13 of 152 and 16 of 28 here). Handled in Phase~3.
+  \item \textbf{SPOT state leak} (upstream): \code{verify_sonia} writes the prediction into the
+        verifier's scenario, so later calls find nothing to predict and reuse the first
+        occupancy sets. Results stay consistent because the horizon is equal; Phase~3 predicts
+        once per verifier on purpose.
+\end{itemize}
+
+Tests: \code{test/india/test_converter.py} (a synthetic 3-vehicle CSV becomes a valid scenario;
+alignment, classes, vehicles inside their strips, the verifier runs) and
+\code{test/india/test_strip_map.py} (adjacency, lane map, occupied strips).
