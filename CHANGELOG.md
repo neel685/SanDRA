@@ -47,6 +47,10 @@ All notable changes to this fork are documented here. The format follows
   script per phase in `scripts/reproduce/`, and a top-level `Makefile`.
 - `requirements/lock.txt`: exact package versions of every result;
   `requirements/crmonitor-optional.txt` for the Phase 0 rule monitor.
+- `docs/india/SETUP.md`: setup from a fresh machine, data placement,
+  reproduction per phase, troubleshooting.
+- RESULTS: the paper's DiLu row (cited, not re-run) in the Phase 0 table, and
+  a note that S3 = DEL3 is the plan's choice, not the slowest site.
 - Git-ignore rules for datasets (`data/`), model weights and local settings;
   `data/calibration/limits.json` (aggregate statistics, no raw data) is
   tracked.

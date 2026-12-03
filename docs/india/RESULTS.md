@@ -38,6 +38,7 @@ runs)
 | | ours | 100.0 % | 30.0 ± 0.0 | 26.7 ± 3.4 | 21.5 ± 2.2 | 30.0 ± 0.0 | 18.2 ± 3.4 | 92.5 ± 22.0 m | 9.0 % |
 | Set-based, rules | paper | 100.0 % | 30.0 | 28.4 | 25.3 | 30.0 | 20.8 | 85.6 m | 25.9 % |
 | | ours | 100.0 % | 30.0 ± 0.0 | 29.0 ± 1.1 | 25.0 ± 2.5 | 30.0 ± 0.0 | 24.0 ± 2.7 | 73.3 ± 17.7 m | 21.3 % |
+| DiLu (memory disabled) | paper, cited | 93.3 % | 27.7 | 15.7 | 24.4 | 27.7 | 12.3 | 116.5 m | – |
 
 Additional values from this reproduction:
 
@@ -677,6 +678,10 @@ scenarios and 10 egos × 3 repetitions):
 
 S1 = DEL4 (3 egos) + DEL5 (2); S2 = DEL2 (2) + NDA1 (2) + NDA2 (1); S3 = DEL3 (5). Egos
 are held-out scenarios (start after the calibration split), evenly spaced in time.
+S3 = DEL3 follows the plan's settings table. Phase 1 measured DEL2 as the slower
+site (mean 14 km/h against 32 km/h for DEL3); DEL3 is the second densest (median 51
+road users per scenario against 106 for DEL2). "Congested S3" below means the plan's
+S3, i.e. dense DEL3, not the slowest site.
 E1, E2 and E6 are not run in closed loop; their effects are measured without the LLM
 in Phases 3–5 (prediction, strips and strip width).
 
