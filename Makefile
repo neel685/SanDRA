@@ -7,15 +7,16 @@
 #   make test-india   only the fork's tests (~25 s)
 #   make manual       build docs/manual/sandra_india_manual.pdf
 #   make phase1 ...   reproduce a phase (see scripts/reproduce/)
+#   make level3       reactive SUMO pilot (needs setup step 7)
 
 SHELL := /bin/bash
 ENV := source scripts/env.sh &&
 
 .PHONY: help setup setup-python check test test-india manual \
-        phase0 phase1 phase2 phase3 phase4 phase5 phase6 phase7
+        phase0 phase1 phase2 phase3 phase4 phase5 phase6 phase7 level3
 
 help:
-	@sed -n '1,12p' Makefile
+	@sed -n '1,13p' Makefile
 
 setup:
 	scripts/setup/setup_all.sh
@@ -51,3 +52,5 @@ phase6:
 	scripts/reproduce/phase6_labels.sh
 phase7:
 	scripts/reproduce/phase7_eval.sh
+level3:
+	scripts/reproduce/level3_pilot.sh

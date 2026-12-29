@@ -43,6 +43,13 @@ All notable changes to this fork are documented here. The format follows
   cleaned by a 1 mm opening, and every polygon part is kept.
 
 ### Added
+- Level 3 pilot, reactive closed loop: `sandra/india/sumo_traffic.py` (SUMO's
+  sublane model drives the other road users from their recorded start),
+  `tools/closed_loop_eval.py --traffic {replay,sumo}` (default `replay`, as
+  before) and `--sites`, `tools/sumo_realism.py` (driver parameters and
+  comparison with the recordings), `tools/render_run.py` (MP4/GIF of the
+  runs), `requirements/sumo-optional.txt`, `scripts/setup/07_sumo_optional.sh`,
+  `make level3`, tests and results.
 - Setup tooling, so the repository can be set up without the author's
   machine: `scripts/setup/` (system packages, `.venv` from
   `requirements/lock.txt`, Spot 2.11.6, commonroad-reach-semantic and SPOT

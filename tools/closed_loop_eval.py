@@ -1,6 +1,7 @@
 """
-Non-reactive closed-loop evaluation on converted IIT Delhi scenarios
-(Phase 7, Level 2).
+Closed-loop evaluation on converted IIT Delhi scenarios: non-reactive replay
+(Phase 7, Level 2; the default) or reactive SUMO traffic (Level 3,
+``--traffic sumo``).
 
 The ego vehicle executes SanDRA decisions through
 ``commonroad-reactive-planner`` (``sandra.commonroad.plan.ReactivePlanner``,
@@ -35,6 +36,13 @@ Experiments:
           information);
 * ``B2``  E5 with three random (longitudinal, strip) pairs instead of the
           LLM ranking.
+
+With ``--traffic sumo`` the other road users start from the recording and are then
+driven by SUMO's sublane model (``sandra.india.sumo_traffic``), so they react to the
+ego vehicle. Everything else is identical. A rear hit is counted and the follower
+removed as in the replay. The states of all road users are written to ``traffic/``
+(``tools/render_run.py`` makes a video), and steps on which a road user exceeds the
+limits that SPOT assumes are logged (``beyond_limits``).
 
 Set-based experiments use h = 8, as in the paper. Rule robustness of
 R_IN1-R_IN5 is monitored on the executed trace (``sandra.india.monitor``)
@@ -483,6 +491,12 @@ class Run:
         return {"position": position, "orientation": orientation, "velocity": v,
                 "acceleration": -EMERGENCY_DECEL if state["velocity"] > 0 else 0.0, "yaw_rate": 0.0}
 
+    def advance_traffic(self, t, ego_before, record):
+        """Move the other road users to t + 1 (the replay needs nothing)."""
+
+    def close(self):
+        pass
+
     def run(self, steps_file, steps=STEPS):
         records = []
         collided = False
@@ -493,6 +507,7 @@ class Run:
             except Exception as exc:
                 record, trajectory = {"t": t, "step_error": f"{type(exc).__name__}: {exc}"[:300],
                                       "fail_safe": True}, None
+            ego_before = self.ego_state
             if trajectory is not None:
                 s = trajectory[1]
                 self.ego_state = {"position": np.array(s.position), "orientation": float(s.orientation),
@@ -502,6 +517,7 @@ class Run:
             else:
                 record["emergency_brake"] = True
                 self.ego_state = self.emergency_brake()
+            self.advance_traffic(t, ego_before, record)
             # evaluation at t + 1
             collided, at_rear, hit_ids = self.collision(t + 1)
             robustness = self.monitor.robustness(self.ego_vertices(), self.ego_state["velocity"], self.others_at(t + 1))
@@ -527,9 +543,71 @@ class Run:
         return records
 
 
-def _run_job(experiment, setting, site, path, rep, out_dir, seed, steps_file, steps=STEPS):
-    run = Run(experiment, setting, site, path, rep, out_dir, seed)
-    records = run.run(steps_file, steps)
+class ReactiveRun(Run):
+    """Level 3: SUMO drives the other road users. self.scenario / self.others hold their current states."""
+
+    def __init__(self, experiment, setting, site, strip_file, rep, out_dir, seed):
+        from sandra.india import set_based
+        from sandra.india.spot_limits import load_limits
+        from sandra.india.sumo_traffic import SumoTraffic
+
+        super().__init__(experiment, setting, site, strip_file, rep, out_dir, seed)
+        self.ego_obstacle = self.scenario.obstacle_by_id(self.ego_id)
+        limits = load_limits(os.path.join(PROJECT_ROOT, SanDRAConfiguration().limits_file))
+        classes = set_based.obstacle_classes(self.scenario, set_based.load_meta(strip_file))
+        self.template = self.scenario
+        self.traffic = SumoTraffic(self.scenario, classes, limits, os.path.join(self.work_dir, "sumo"), self.ego_id,
+                                   seed=rep)
+        os.makedirs(os.path.join(out_dir, "traffic"), exist_ok=True)
+        self.traffic_file = os.path.join(out_dir, "traffic", f"{self.run_id}.jsonl")
+        with open(self.traffic_file, "w") as handle:
+            handle.write(json.dumps({
+                "run_id": self.run_id, "dt": self.scenario.dt, "length": float(self.traffic.frame.length),
+                "width": float(self.traffic.frame.width), "bounds": [float(b) for b in self.bounds],
+                "ego": [self.ego_shape.length, self.ego_shape.width],
+                "users": {k: [classes.get(int(k), "Car"), v.length, v.width]
+                          for k, v in self.traffic.shapes.items() if k != "ego"}}) + "\n")
+        self._sync(0)
+        self._log(0, {})
+
+    def _sync(self, t):
+        from commonroad_dc.collision.collision_detection.pycrcc_collision_dispatch import create_collision_checker
+
+        self.others = self.traffic.snapshot(self.template, t)
+        self.scenario = copy.deepcopy(self.others)
+        self.scenario.add_objects(copy.deepcopy(self.ego_obstacle))
+        self.collision_checker = create_collision_checker(self.others)
+
+    def _log(self, t, record):
+        s, d = self.traffic.frame.to_road(self.ego_state["position"])
+        row = {"t": t, "ego": [float(s), float(d), self.ego_state["orientation"] - self.traffic.frame.angle,
+                               self.ego_state["velocity"]],
+               "executed": record.get("executed"), "fail_safe": record.get("fail_safe"), "users": self.traffic.record()}
+        with open(self.traffic_file, "a") as handle:
+            handle.write(json.dumps(row) + "\n")
+
+    def advance_traffic(self, t, ego_before, record):
+        self.traffic.step(ego_before, self.ego_state)
+        record["beyond_limits"] = {str(k): v for k, v in self.traffic.limit_violations().items()}
+        record["road_users"] = len(self.traffic.states)
+        self._sync(t + 1)
+        self._log(t + 1, record)
+
+    def remove_road_users(self, ids):
+        super().remove_road_users(ids)
+        for obstacle_id in ids:
+            self.traffic.remove(obstacle_id)
+
+    def close(self):
+        self.traffic.close()
+
+
+def _run_job(experiment, setting, site, path, rep, out_dir, seed, steps_file, steps=STEPS, traffic="replay"):
+    run = (ReactiveRun if traffic == "sumo" else Run)(experiment, setting, site, path, rep, out_dir, seed)
+    try:
+        records = run.run(steps_file, steps)
+    finally:
+        run.close()
     return {"run_id": run.run_id, "steps": len(records), "collision": any(r["collision"] for r in records)}
 
 
@@ -561,7 +639,10 @@ def main():
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--out", default=os.path.join(PROJECT_ROOT, "results", "phase7_closed_loop"))
+    parser.add_argument("--out", default=None, help="default: results/phase7_closed_loop (replay), "
+                                                    "results/level3_sumo (sumo)")
+    parser.add_argument("--traffic", choices=["replay", "sumo"], default="replay")
+    parser.add_argument("--sites", nargs="+", default=None, help="only these sites of the settings")
     parser.add_argument("--experiments", nargs="+", default=["E3", "E5", "E0", "B1"], choices=list(EXPERIMENTS))
     parser.add_argument("--settings", nargs="+", default=list(SETTINGS))
     parser.add_argument("--reps", type=int, default=1)
@@ -570,8 +651,11 @@ def main():
     parser.add_argument("--steps", type=int, default=STEPS, help="decision steps per run (testing)")
     args = parser.parse_args()
 
+    if args.out is None:
+        name = "level3_sumo" if args.traffic == "sumo" else "phase7_closed_loop"
+        args.out = os.path.join(PROJECT_ROOT, "results", name)
     os.makedirs(os.path.join(args.out, "steps"), exist_ok=True)
-    runs = [r for r in select_runs() if r[0] in args.settings]
+    runs = [r for r in select_runs() if r[0] in args.settings and (args.sites is None or r[1] in args.sites)]
     if args.max_runs:
         runs = runs[: args.max_runs]
     runs_file = os.path.join(args.out, "runs.jsonl")
@@ -588,7 +672,8 @@ def main():
             steps_file = os.path.join(args.out, "steps", f"{run_id}.jsonl")
             if os.path.exists(steps_file):
                 os.remove(steps_file)  # an interrupted run starts again
-            jobs.append((experiment, setting, site, path, rep, args.out, 1000 * i + rep, steps_file, args.steps))
+            jobs.append((experiment, setting, site, path, rep, args.out, 1000 * i + rep, steps_file, args.steps,
+                         args.traffic))
     print(f"{len(jobs)} runs", flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {pool.submit(run_isolated, job): job for job in jobs}

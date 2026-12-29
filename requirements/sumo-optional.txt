@@ -1,0 +1,5 @@
+# Level 3 (reactive SUMO traffic); installed by scripts/setup/07_sumo_optional.sh.
+# The eclipse-sumo wheel contains the sumo and netconvert programs, no system packages needed.
+eclipse-sumo==1.24.0
+sumolib==1.24.0
+traci==1.24.0

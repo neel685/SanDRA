@@ -80,6 +80,10 @@ def main() -> int:
     print(f"  {'OK      ' if os.path.isdir(crm) else 'optional'} crmonitor-site"
           + ("" if os.path.isdir(crm) else " not installed (only for Phase 0 rule monitoring; 06_crmonitor_optional.sh)"))
 
+    sumo = shutil.which("sumo") is not None and check_import("traci")[0]
+    print(f"  {'OK      ' if sumo else 'optional'} SUMO"
+          + ("" if sumo else " not installed (only for Level 3, --traffic sumo; 07_sumo_optional.sh)"))
+
     raw = os.path.join(ROOT, "data", "raw", "iitd")
     scen = os.path.join(ROOT, "data", "scenarios", "india")
     print(f"  {'OK      ' if os.path.isdir(raw) else 'optional'} IIT Delhi raw data"
