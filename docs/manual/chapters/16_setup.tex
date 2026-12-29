@@ -80,6 +80,8 @@ can be run one by one and re-run safely:
   \item[Step 6 (optional): \code{scripts/setup/06_crmonitor_optional.sh}] installs the rule monitor
      (with CPU-only torch) into \code{deps/crmonitor-site}; only needed for Phase~0's \RG{} rule
      metrics.
+  \item[Step 7 (optional): \code{scripts/setup/07_sumo_optional.sh}] installs SUMO 1.24.0 into the
+     venv; only needed for the reactive closed loop (Level~3, Section~\ref{sec:level3}).
 \end{description}
 
 \code{scripts/env.sh} must be sourced in every shell: it selects g++-10, adds

@@ -536,3 +536,25 @@ same pipeline as `commonroad_run.py`) on `DEU_Goeppingen-37_1_T-4`,
   the manual; results unchanged.
 - DiLu: the paper's DiLu numbers are now cited in the Phase 0 table (the
   plan's option of citing instead of re-running).
+
+## 2026-12-29: Level 3 pilot, reactive traffic with SUMO
+
+- Approved by the author as a pilot (DEL4, 3 egos, E0 and E5).
+- SUMO is driven directly through `traci`. commonroad-sumo 2025.1.4 fits our
+  versions and enables the sublane model, but its map conversion and traffic
+  generation are not needed for one straight carriageway, and exact recorded
+  start states are easier to set directly.
+- Road: one lane as wide as the carriageway. The 1 m strips cannot be SUMO
+  lanes, because a car does not fit into one.
+- Everything else in the closed loop is unchanged. The default is still the
+  replay; `ReactiveRun` only overrides how the others move.
+- Problem: many road users braked with up to 6 m/s² in the first steps, even
+  50 m from the ego vehicle. The recorded gaps are shorter than SUMO's Krauss
+  model accepts. The realism check had missed it because it skipped the first
+  second. Limit violations are now counted from the first step, and IDM
+  replaced Krauss (fewer violations, smaller position error).
+- `traci.start` sleeps 1 s before its first retry, longer than a whole
+  simulation; the module starts SUMO itself and polls every 50 ms.
+- One LLM-free test run (B2) aborted with reach-semantic's "Buffering polygon
+  failed", as two E3 runs did in Phase 7. None of the 6 pilot runs did.
+- Installing SUMO changed no pinned package.

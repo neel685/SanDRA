@@ -316,6 +316,38 @@ like the paper's Fig.~1/Fig.~5 (\ccode{tools/plot_reach_example.py}).}
      enough in 15 runs; the closed loop is too small to show rare failures.
 \end{description}
 
+\section{Level 3 pilot: reactive traffic with SUMO}
+\label{sec:level3}
+
+Added on 2026-12-29. The closed loop is the one of Level~2, but the other road users are driven by the
+traffic simulator SUMO instead of replaying their recordings, so they react to the ego vehicle
+(\code{sandra/india/sumo_traffic.py}, \code{tools/closed_loop_eval.py --traffic sumo}). SUMO's
+\emph{sublane model} lets a vehicle take any lateral position; the carriageway is one SUMO lane as wide as
+the road. Every road user starts at its recorded position and speed.
+
+SUMO's driver parameters were chosen on 16 calibration scenarios of DEL4 and checked on 60 held-out
+ones (\code{tools/sumo_realism.py}): median speed 9.66 against 9.60\,m/s in the recording, median gap to the
+leader 11.9 against 12.4\,m, median lateral gap 1.41 against 1.22\,m. SUMO's slow road users are too
+slow (5th percentile 1.1 against 3.8\,m/s) and its drivers drift sideways less than real ones.
+
+\begin{center}\small
+\begin{tabular}{llrrrr}
+\toprule
+3 DEL4 egos, 90 decisions & Traffic & Fail-safe steps & Mean distance [m] & Rear hits & At fault \\ \midrule
+E0 & replay & 33 & 40.3 & 4 & 0 \\
+E0 & SUMO & 41 & 37.5 & 0 & 0 \\
+E5 & replay & 29 & 16.6 & 6 & 0 \\
+E5 & SUMO & 38 & 14.3 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The rear hits of Level~2 disappear, so they came from the replay. Fail-safe rates do not improve, and
+E5 still drives less than half as far as E0 because the LLM mostly decelerates. Other road users
+exceeded the limits SPOT assumes on about 10\,\% of their steps, mostly by braking hard; the safety
+guarantee does not formally cover those steps. Three egos with one run each show that the simulation
+works, but do not support a comparison of E0 and E5.
+
 \section{Extension metrics}
 
 \begin{center}\small

@@ -56,6 +56,7 @@ sourcing `scripts/env.sh`.
 | 4 | `scripts/setup/04_spot_sonia.sh` | SPOT / sonia (pinned commit) into `.venv` | 5-10 min |
 | 5 | `scripts/setup/05_ollama.sh` | checks Ollama, pulls `qwen3:8b` | 5 min |
 | 6 | `scripts/setup/06_crmonitor_optional.sh` | optional: crmonitor for Phase 0 rule monitoring | 5 min |
+| 7 | `scripts/setup/07_sumo_optional.sh` | optional: SUMO 1.24.0 for the reactive closed loop (Level 3); no sudo | 1 min |
 
 You can re-run any step; it reuses what is already built.
 

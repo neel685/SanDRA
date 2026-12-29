@@ -882,3 +882,68 @@ E3 24.0 / 22.5 / 20.8 %, E5 44.7 / 8.0 / 21.3 %, E4 (S3) 24.0 %
 | Rule relaxation | open loop: rule dropped in 17.7 % of the scenarios (R_IN4/5 17.7 %, R_IN1 8.0 %); closed loop: 8.3 % of verified steps | Phase 7 |
 | Action distribution | open loop top-1: left shifts 34 %, keep_strips 60 %; closed loop executed: decelerate 50-60 % | Phase 7 |
 | Strip width (E6) | 0.7 / 1 / 1.5 m: per-type 66.7 / 70.0 / 68.3 % not frozen | Phase 4 (corrected) |
+
+## Level 3 pilot: reactive traffic (SUMO)
+
+The closed loop of Phase 7 with SUMO's sublane model driving the other road
+users instead of the replay, so they react to the ego vehicle
+(`sandra/india/sumo_traffic.py`, `tools/closed_loop_eval.py --traffic sumo`).
+A pilot: DEL4, E0 and E5, the 3 DEL4 ego vehicles of Phase 7, one run each,
+30 decisions of 0.2 s, qwen3:8b. Every road user starts at its recorded
+position and speed; afterwards SUMO drives it.
+
+![Ego 1: E0 above, E5 below](figures/level3_pilot_ego1.gif)
+
+### Realism of the traffic (`tools/sumo_realism.py`)
+
+SUMO drives everybody (no SanDRA) and is compared with the recording over
+8.8 s. Parameters were chosen from 160 random sets on 16 DEL4 scenarios of
+the calibration split (IDM car following; fewest steps beyond the class
+limits, score within 0.01 of the best) and checked on 60 held-out ones.
+Score: mean Wasserstein distance over five quantities, in recorded standard
+deviations.
+
+| Held-out, p5 / p50 / p95 | SUMO | Recording |
+|---|---|---|
+| Speed [m/s] | 1.10 / 9.66 / 13.39 | 3.77 / 9.60 / 13.31 |
+| Longitudinal acceleration [m/s²] | -0.95 / 0.05 / 0.72 | -1.00 / 0.00 / 0.82 |
+| Gap to the leader [m] | 1.72 / 11.89 / 34.68 | 1.99 / 12.37 / 34.04 |
+| Lateral gap to neighbours [m] | 0.28 / 1.41 / 4.24 | 0.12 / 1.22 / 4.24 |
+| Lateral speed [m/s] | 0.00 / 0.00 / 0.48 | 0.00 / 0.11 / 0.49 |
+
+Score 0.233 (Krauss with SUMO-like default gaps: 0.382). Mean position error
+after 6 s: 5.1 m along and 0.53 m across the road. Weak points: the slowest
+road users are too slow, and real drivers drift sideways all the time while
+SUMO's keep their lateral position. Each desired speed is taken from the road
+user's own recording, so the speed match is not an independent test.
+
+### Closed loop
+
+| Ego | Exp. | Fail-safe steps, SUMO (replay) | Distance [m] | Rear hits | At-fault collisions |
+|---|---|---|---|---|---|
+| 1 (`4358`) | E0 | 7 (2) | 42.6 (50.5) | 0 (0) | 0 (0) |
+| 1 | E5 | 8 (2) | 14.2 (13.4) | 0 (1) | 0 (0) |
+| 2 (`5352`) | E0 | 30 (26) | 1.7 (2.5) | 0 (4) | 0 (0) |
+| 2 | E5 | 27 (23) | 2.4 (3.2) | 0 (4) | 0 (0) |
+| 3 (`6339`) | E0 | 4 (5) | 68.3 (68.0) | 0 (0) | 0 (0) |
+| 3 | E5 | 3 (4) | 26.4 (33.1) | 0 (1) | 0 (0) |
+| Total / mean | E0 | 41 (33) of 90 | 37.5 (40.3) | 0 (4) | 0 (0) |
+| Total / mean | E5 | 38 (29) of 90 | 14.3 (16.6) | 0 (6) | 0 (0) |
+
+- The rear hits disappear: 0 instead of 10 on the same egos. They came from
+  the replay, as assumed in Phase 7.
+- Fail-safe rates do not improve with reactive traffic (E0 46 %, E5 42 %).
+- E5 drives less than half as far as E0, as in Phase 7. Nearly all of its
+  executed actions are decelerate, and all 3 E5 runs end at a standstill
+  (E0: 2 of 3).
+- Once the ego vehicle stands in dense traffic (ego 2) it stays in fail-safe,
+  even when the road ahead clears.
+- Road users exceed the p99 limits that SPOT assumes on 9.6 % (E0) and 11.8 %
+  (E5) of the road-user steps, against 3.9 % without a blocking ego vehicle.
+  Most are drivers braking hard. The safety guarantee assumes the limits, so
+  it does not formally cover those steps.
+- 3 egos with one run each and a non-deterministic LLM show that the
+  simulation works. They do not support a comparison of E0 and E5.
+
+Reproduce: `scripts/setup/07_sumo_optional.sh`, then `make level3` (about
+25 min on the RTX 4060 Laptop); videos in `outputs/level3/`.

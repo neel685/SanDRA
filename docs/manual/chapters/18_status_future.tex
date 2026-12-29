@@ -17,6 +17,7 @@ C4 rule priority & implemented and evaluated & Ch.~\ref{ch:phase5}, \ref{ch:phas
 C5 describer and labeler & strip describer, labels; fine-tuning not done & Ch.~\ref{ch:corrections} \\
 Level 1 open loop & 300 scenarios, E0/E1/E4/E5/B1/B2, ablations, variance & Ch.~\ref{ch:phase7} \\
 Level 2 closed loop & 80 runs, E0/E3/E4/E5/B1/B2 & Ch.~\ref{ch:phase7} \\
+Level 3 reactive closed loop & pilot only: DEL4, 3 egos, E0 and E5, with SUMO & Sec.~\ref{sec:level3} \\
 Hypotheses & H1 partly, H2 partly, H3 holds, H4 weakly, H5 open loop only & Sec.~\ref{sec:hypotheses} \\
 Repository & setup scripts, reproduction scripts, tests, this manual & Ch.~\ref{ch:setup} \\
 \bottomrule
@@ -33,9 +34,9 @@ Repository & setup scripts, reproduction scripts, tests, this manual & Ch.~\ref{
         held-out split already exist, so the training data can be generated directly.
   \item The rest of E7: lane vs strip describer on the same map. Partly covered (E0 uses the
         lane describer on the lane map, E1 the strip describer on the strip map), but not isolated.
-  \item Level 3, reactive closed loop. CommonRoad-SUMO with SUMO's sublane model (check it is
-        supported first) or TrafficFluid-Sim. ``Not required for the thesis'' in the plan, but it would
-        remove the main weakness of Level~2: followers that cannot react (rear hits in 40-80\,\% of runs).
+  \item Level 3 at full scale. The SUMO pilot (Section~\ref{sec:level3}) covers one site, 3 egos and two
+        experiments. The other sites, experiments and repetitions, and runs longer than 6\,s, are open;
+        SUMO's driver parameters must be checked for each site.
   \item Full scale. Open loop 300 instead of 800 scenarios; closed loop 1 run on 5 egos per
         setting instead of 10 egos $\times$ 3 repetitions. With 30 runs per experiment, the E0 vs strip
         fail-safe difference ($p$ = 0.15-0.41 now) might become significant. Roughly one more night of
@@ -67,7 +68,7 @@ E2 and E6 in closed loop & 1 night & no \\
 \RG{} robustness for E0 (crmonitor on the closed-loop traces) & half a day & no \\
 DEL2 as a congested setting & 1 night & no \\
 Fine-tuning (data generation, LoRA training, evaluation) & 2-3 days & \textbf{yes} \\
-Level 3 with SUMO sublane model & 1-2 weeks & \textbf{yes} \\
+Level 3 at full scale with SUMO (all sites and experiments) & 1-2 nights of runs per repetition & \textbf{yes} \\
 GPT-4o Phase 0 / Phase 7 & hours; US\$13+ & \textbf{yes} (cost) \\
 DiLu re-run in highway-env & half a day & no \\
 Chennai / SkyEye conversion & days each & no \\
@@ -88,7 +89,7 @@ Chennai / SkyEye conversion & days each & no \\
         sites have ramps and U-turn flows; bicycles and pedestrians too rare to calibrate.
   \item Rules: clauses UNVERIFIED against the official gazette text; 50\,km/h assumed because the
         data has no signed limits; \RIN{2} has no legal clause and rests on data.
-  \item Closed loop is non-reactive; rear hits are excluded from ``at fault'' by convention.
+  \item The Level~2 closed loop is non-reactive; rear hits are excluded from ``at fault'' by convention.
   \item One small local LLM, non-deterministic at default temperature; its caution (mostly
         decelerating) shapes the distance results more than the verifier does. Latency 12\,s per
         decision on a laptop GPU is far from real time (the paper: 0.67\,s on its hardware).
@@ -109,7 +110,7 @@ Chennai / SkyEye conversion & days each & no \\
   \item With approval: fine-tune Qwen on Indian strip labels (RQ6), then compare base vs fine-tuned in
         open loop. The LLM's preference for left shifts (34\,\% of top-1 choices, while only 18\,\% of human labels change strips at all) is a natural
         target.
-  \item With approval: Level 3 in SUMO to remove the non-reacting-follower artefact.
+  \item With approval: extend the Level 3 SUMO pilot to all sites and experiments.
   \item Report the upstream issues to the SanDRA and reach-semantic maintainers (only if wanted; the fork
         never pushes upstream).
 \end{enumerate}
